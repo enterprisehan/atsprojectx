@@ -22,6 +22,7 @@ managementPort: null
 env:
   JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
   SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
 
 # Optional Secret whose keys are injected directly as environment variables
 envFromSecret: ""
