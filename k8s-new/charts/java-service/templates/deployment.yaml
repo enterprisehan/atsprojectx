@@ -77,7 +77,7 @@ spec:
         - name: service-secrets
           secret:
             secretName: {{ .Values.secretVolume.secretName }}
-            defaultMode: 0400
+            defaultMode: 0444
         {{- end }}
         {{- if .Values.persistence.enabled }}
         - name: data

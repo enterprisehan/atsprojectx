@@ -23,3 +23,5 @@ env:
   AI_SERVICE_URL: "http://ai-service:8088"
   AUDIT_SERVICE_URL: "http://audit-service:8092"
 
+
+envFromSecret: "api-gateway-secrets"

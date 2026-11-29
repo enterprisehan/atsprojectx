@@ -21,3 +21,9 @@ env:
   EUREKA_INSTANCE_HOSTNAME: "offer-service"
   EUREKA_REGISTRY_USERNAME: "registry-client"
 
+
+envFromSecret: "services-env-secrets"
+
+secretVolume:
+  enabled: true
+  secretName: "talent-hiring-pem-keys"
