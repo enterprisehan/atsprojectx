@@ -24,3 +24,8 @@ envFromSecret: "services-env-secrets"
 secretVolume:
   enabled: true
   secretName: "talent-hiring-pem-keys"
+
+persistence:
+  enabled: true
+  existingClaim: "document-storage-pvc"
+  mountPath: "/app/storage"

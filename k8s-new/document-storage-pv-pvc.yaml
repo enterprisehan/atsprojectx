@@ -1,0 +1,46 @@
+# PersistentVolume + PersistentVolumeClaim for document-service (/app/storage).
+# Uses storageClassName: mini-sc and hostPath /container/docs.
+#
+# Note: Since document-service runs as non-root (USER app), ensure /container/docs
+# is writable on the node:
+#   sudo mkdir -p /container/docs && sudo chmod 777 /container/docs
+#
+# Apply:
+#   kubectl apply -f k8s-new/document-storage-pv-pvc.yaml
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: document-storage-pv
+  labels:
+    app.kubernetes.io/name: document-service
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/part-of: projectx
+spec:
+  capacity:
+    storage: 100Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: mini-sc
+  hostPath:
+    path: /container/docs
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: document-storage-pvc
+  namespace: projectx
+  labels:
+    app.kubernetes.io/name: document-service
+    app.kubernetes.io/component: storage
+    app.kubernetes.io/part-of: projectx
+spec:
+  storageClassName: mini-sc
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Gi
+
