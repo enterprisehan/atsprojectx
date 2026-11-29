@@ -127,9 +127,7 @@ data:
           ]
 
           javaServices.each { svc ->
-            def regions = (svc == 'api-gateway')
-              ? "services/api-gateway/.*\nfrontend/.*"
-              : "services/${svc}/.*"
+            def regions = "services/${svc}/.*"
 
             pipelineJob(svc) {
               description("Build, test, package JRE image, and push 192.168.1.7:5000/${svc} from monorepo (development)")

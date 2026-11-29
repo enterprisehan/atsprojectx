@@ -75,7 +75,6 @@ spec:
         sh '''
           DOCKER_BUILDKIT=1 docker build \
             --build-arg JRE_IMAGE=${JRE_IMAGE} \
-            --build-context frontend-src=frontend \
             -t ${REGISTRY}/${SERVICE_NAME}:${IMAGE_TAG} \
             -t ${REGISTRY}/${SERVICE_NAME}:latest \
             services/${SERVICE_NAME}
