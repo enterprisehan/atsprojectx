@@ -97,6 +97,7 @@ data:
                   git {
                     remote {
                       url(repoUrl)
+                      credentials('github-pat')
                     }
                     branch(branchName)
                     extensions {
@@ -140,6 +141,7 @@ data:
                     git {
                       remote {
                         url(repoUrl)
+                        credentials('github-pat')
                       }
                       branch(branchName)
                       extensions {
