@@ -10,7 +10,7 @@ env:
   OFFER_DB_URL: "jdbc:postgresql://postgres:5432/offer_db?options=-c%20TimeZone=Asia%2FKolkata"
   AUTH_JWT_PUBLIC_KEY: "/run/secrets/talent-hiring/auth_jwt_public_key.pem"
   OFFER_SERVICE_JWT_PRIVATE_KEY: "/run/secrets/talent-hiring/offer_service_private_key.pem"
-  FRONTEND_BASE_URL: "http://atsapp.hd.lan"
+  FRONTEND_BASE_URL: "https://atsapp.hd.lan"
   APPLICATION_SERVICE_URL: "http://application-service:8084"
   CANDIDATE_SERVICE_URL: "http://candidate-service:8083"
   JOB_SERVICE_URL: "http://job-service:8082"

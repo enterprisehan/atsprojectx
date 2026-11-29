@@ -74,7 +74,7 @@ data:
     # ── Global security & URL ─────────────────────────────────────────────────
     unclassified:
       location:
-        url: "http://jenkins.hd.lan/"
+        url: "https://jenkins.hd.lan/"
 
     security:
       globalJobDslSecurityConfiguration:

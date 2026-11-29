@@ -15,11 +15,8 @@ env:
   APPLICATION_SERVICE_TOKEN_PUBLIC_KEY: "/run/secrets/talent-hiring/application_service_token_public_key.pem"
   NOTIFICATION_SERVICE_URL: "http://notification-service:8089"
   AUDIT_SERVICE_URL: "http://audit-service:8092"
-  AUTH_FRONTEND_BASE_URL: "http://atsapp.hd.lan"
-  AUTH_CORS_ALLOWED_ORIGINS: "http://atsapp.hd.lan"
-  # Plain-HTTP local cluster only (remove once HTTPS/TLS is enabled on Ingress):
-  AUTH_INSECURE_DEVELOPMENT_MODE: "true"
-  AUTH_COOKIE_SECURE: "false"
+  AUTH_FRONTEND_BASE_URL: "https://atsapp.hd.lan"
+  AUTH_CORS_ALLOWED_ORIGINS: "https://atsapp.hd.lan"
   EUREKA_CLIENT_ENABLED: "true"
   EUREKA_DEFAULT_ZONE: "http://discovery-server:8761/eureka/"
   EUREKA_INSTANCE_HOSTNAME: "auth-service"
