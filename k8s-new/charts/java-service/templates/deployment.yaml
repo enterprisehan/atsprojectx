@@ -36,6 +36,11 @@ spec:
               value: {{ $v | quote }}
             {{- end }}
           {{- end }}
+          {{- if .Values.envFromSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.envFromSecret }}
+          {{- end }}
           {{- if or .Values.secretVolume.enabled .Values.persistence.enabled }}
           volumeMounts:
             {{- if .Values.secretVolume.enabled }}

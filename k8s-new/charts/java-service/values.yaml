@@ -23,6 +23,9 @@ env:
   JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
   SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
 
+# Optional Secret whose keys are injected directly as environment variables
+envFromSecret: ""
+
 # Optional Kubernetes Secret mounted as configtree/PEM files at /run/secrets/talent-hiring
 secretVolume:
   enabled: false

@@ -21,7 +21,8 @@ done
 
 chmod 666 /var/run/docker.sock
 
-# Drop privileges to jenkins (uid 1000) while preserving all Jenkins env vars,
-# and hand off to the standard inbound-agent entrypoint.
+# Drop privileges to jenkins (uid 1000) while preserving Jenkins env vars,
+# ensure HOME points to /home/jenkins (not /root), and hand off to inbound-agent.
+export HOME=/home/jenkins
 exec setpriv --reuid=1000 --regid=1000 --init-groups /usr/local/bin/jenkins-agent "$@"
 
