@@ -128,10 +128,10 @@ data:
           ]
 
           javaServices.each { svc ->
-            def regions = "services/${svc}/.*"
+            def regions = 'services/' + svc + '/.*'
 
             pipelineJob(svc) {
-              description("Build, test, package JRE image, and push 192.168.1.7:5000/${svc} from monorepo (development)")
+              description('Build, test, package JRE image, and push 192.168.1.7:5000/' + svc + ' from monorepo (development)')
               triggers {
                 githubPush()
               }
@@ -152,7 +152,7 @@ data:
                       }
                     }
                   }
-                  scriptPath("services/${svc}/Jenkinsfile")
+                  scriptPath('services/' + svc + '/Jenkinsfile')
                 }
               }
             }
