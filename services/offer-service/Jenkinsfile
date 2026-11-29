@@ -74,7 +74,7 @@ spec:
       steps {
         sh '''
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg JRE_IMAGE=${JRE_IMAGE} \
+            --build-arg JRE_IMAGE=${JRE_IMAGE:-192.168.1.7:5000/eclipse-temurin:21-jre-alpine} \
             -t ${REGISTRY}/${SERVICE_NAME}:${IMAGE_TAG} \
             -t ${REGISTRY}/${SERVICE_NAME}:latest \
             services/${SERVICE_NAME}
@@ -87,7 +87,7 @@ spec:
 
     stage('Helm Lint & Deploy') {
       when {
-        expression { return params.DEPLOY }
+        expression { return params.DEPLOY != false }
       }
       steps {
         // Production gate can be added here later, e.g.:
