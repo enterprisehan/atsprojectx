@@ -93,6 +93,7 @@ spec:
         // Production gate can be added here later, e.g.:
         // input message: "Deploy ${SERVICE_NAME}:${IMAGE_TAG} to ${params.NAMESPACE}?"
         sh '''
+          kubectl apply -f k8s-new/document-storage-pv-pvc.yaml
           helm lint ${CHART_PATH} -f ${VALUES_FILE}
 
           helm upgrade --install ${SERVICE_NAME} ${CHART_PATH} \
