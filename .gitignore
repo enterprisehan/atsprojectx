@@ -1,0 +1,36 @@
+# OS & IDEs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs & local scratch
+*.log
+logs/
+local-dev/logs/
+scratch/
+
+# Java / Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Node / Frontend
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Python (ai-service)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/

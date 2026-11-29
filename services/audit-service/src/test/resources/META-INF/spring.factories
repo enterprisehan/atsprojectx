@@ -1,0 +1,4 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.handigital.talenthiring.auditservice.testsupport.TestDatabaseIsolation
+org.springframework.context.ApplicationContextInitializer=\
+com.handigital.talenthiring.auditservice.testsupport.TestIsolationGuard

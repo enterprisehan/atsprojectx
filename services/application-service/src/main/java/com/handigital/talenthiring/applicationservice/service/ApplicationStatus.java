@@ -1,0 +1,56 @@
+package com.handigital.talenthiring.applicationservice.service;
+
+public enum ApplicationStatus {
+
+    SCREENING,
+
+    SCREEN_REJECTED,
+
+    SCREENING_SELECTED,
+
+    HIRING_MANAGER_REVIEW,
+    INTERVIEW_READY,
+
+    JD_SHARED,
+
+    JD_CONFIRMED,
+
+    JD_DECLINED,
+
+    L1_SCHEDULE,
+    L1_FEEDBACK,
+    L1_SELECTED,
+    L1_REJECTED,
+
+    L2_SCHEDULE,
+    L2_FEEDBACK,
+    L2_SELECTED,
+    L2_REJECTED,
+
+    HR_ROUND,
+    MANAGERIAL_ROUND,
+
+    NEGOTIATION,
+    SELECTED,
+
+    OFFER_REJECTED,
+    OFFER_DECLINED,
+    OFFERED_DECLINED,
+
+    CANDIDATE_RESCHEDULE,
+    PANEL_RESCHEDULE,
+    NO_SHOW,
+    CANDIDATE_NO_SHOW,
+
+    HOLD,
+    CANDIDATE_HOLD,
+    DROP,
+    DUPLICATE,
+
+    OFFER_ACCEPTED,
+    RATE_CARD_SENT,
+    RATE_CARD_ACCEPTED,
+    ON_BOARDED,
+    MOVED_TO_HRMS,
+    MOVED_TO_FREELANCER
+}

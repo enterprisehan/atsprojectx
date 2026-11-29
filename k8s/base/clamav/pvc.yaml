@@ -1,0 +1,18 @@
+# ClamAV signature database (/var/lib/clamav): public virus signatures only,
+# never applicant data. Kept across restarts so a restart does not re-download
+# ~300 MB (the mirror rate-limits repeated downloads); safe to delete — the init
+# container re-seeds it from the image.
+#
+# Deliberately incomplete in base, like document-storage-pvc: the storage
+# request and any storage class come from the overlay.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: clamav-signatures-pvc
+  labels:
+    app.kubernetes.io/name: clamav
+    app.kubernetes.io/component: scanner
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem

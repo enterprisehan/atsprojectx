@@ -1,0 +1,11 @@
+{
+  "tenantId": "tenant-a",
+  "key": "INFRA_TEST_TEMPLATE",
+  "version": 1,
+  "locale": "en",
+  "active": true,
+  "defaultVersion": true,
+  "variables": ["name", "reference"],
+  "subject": "Tenant A: {{name}}",
+  "textBody": "tenant-a {{name}} {{reference}}"
+}

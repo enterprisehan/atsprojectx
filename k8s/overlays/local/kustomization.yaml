@@ -1,0 +1,69 @@
+# Local overlay: a developer's own cluster on Windows (Docker Desktop
+# Kubernetes). Render it without touching any cluster:
+#
+#   kubectl kustomize k8s/overlays/local
+#
+# Later steps add the local-only parts here (Mailpit, smaller resource
+# requests, the local gateway address, image tags built from a recorded
+# commit). Other environments get their own overlay next to this one once a
+# deployment target is chosen.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Namespace talent-hiring (base sets it for its own).
+namespace: talent-hiring
+resources:
+  - ../../base
+  # Legacy Python API (optional/legacy only: built from the separate legacy repository).
+  # Excluded from active local overlay because no Java microservice workflow requires it.
+  # Manifests are preserved in legacy-api/ for on-demand inclusion.
+  # - legacy-api/deployment.yaml
+  # - legacy-api/service.yaml
+  # - legacy-api/pvc.yaml
+labels:
+  - pairs:
+      app.kubernetes.io/environment: local
+    includeSelectors: false
+
+# Sizes for a developer machine. Storage class: the cluster default.
+patches:
+  - path: postgres-sizing.yaml
+  - path: auth-service-sizing.yaml
+  - path: notification-service-sizing.yaml
+  - path: document-service-sizing.yaml
+  - path: clamav-sizing.yaml
+  - path: job-service-sizing.yaml
+  - path: application-service-sizing.yaml
+  - path: candidate-service-sizing.yaml
+  - path: interview-service-sizing.yaml
+  - path: offer-service-sizing.yaml
+  - path: audit-service-sizing.yaml
+  - path: ai-service-sizing.yaml
+  - path: api-gateway-sizing.yaml
+  # The legacy route's upstream: excluded while legacy-api is not deployed.
+  # - path: api-gateway-legacy-url.yaml
+
+# Local image tag overrides: references locally built images in the local Docker daemon.
+images:
+  - name: talent-hiring/auth-service
+    newTag: local
+  - name: talent-hiring/job-service
+    newTag: local
+  - name: talent-hiring/candidate-service
+    newTag: local
+  - name: talent-hiring/application-service
+    newTag: local
+  - name: talent-hiring/document-service
+    newTag: local
+  - name: talent-hiring/interview-service
+    newTag: local
+  - name: talent-hiring/offer-service
+    newTag: local
+  - name: talent-hiring/notification-service
+    newTag: local
+  - name: talent-hiring/audit-service
+    newTag: local
+  - name: talent-hiring/ai-service
+    newTag: local
+  - name: talent-hiring/api-gateway
+    newTag: local

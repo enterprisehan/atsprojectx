@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: offer-service
+  labels:
+    app.kubernetes.io/name: offer-service
+    app.kubernetes.io/component: service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: offer-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: offer-service
+        app.kubernetes.io/component: service
+    spec:
+      terminationGracePeriodSeconds: 45
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: offer-service
+          # Expected digest: sha256:d3cef050b4623c0c561b8d8b4cf19be14bd5c9a8703a522383570df058668963
+          # (the scanned build of source commit d2ce6c1a14edec7e0df1a69775e194d00d5d9119; check it on the running pod)
+          image: talent-hiring/offer-service:d2ce6c1a14edec7e0df1a69775e194d00d5d9119
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: OFFER_DB_URL
+              value: jdbc:postgresql://postgres.talent-hiring.svc.cluster.local:5432/offer_db?options=-c%20TimeZone=Asia%2FKolkata
+            - name: OFFER_DB_USERNAME
+              value: offer_user
+            - name: OFFER_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: offer-service-secrets
+                  key: config__spring.datasource.password
+            - name: AUTH_JWT_PUBLIC_KEY
+              value: /run/secrets/talent-hiring/auth_jwt_public_key.pem
+            - name: OFFER_SERVICE_JWT_PRIVATE_KEY
+              value: /run/secrets/talent-hiring/offer_service_private_key.pem
+            - name: APPLICATION_SERVICE_URL
+              value: http://application-service.talent-hiring.svc.cluster.local:8084
+            - name: CANDIDATE_SERVICE_URL
+              value: http://candidate-service.talent-hiring.svc.cluster.local:8083
+            - name: JOB_SERVICE_URL
+              value: http://job-service.talent-hiring.svc.cluster.local:8082
+            - name: NOTIFICATION_SERVICE_URL
+              value: http://notification-service.talent-hiring.svc.cluster.local:8089
+            - name: FRONTEND_BASE_URL
+              value: http://localhost:8080
+            - name: SPRING_CONFIG_IMPORT
+              value: optional:configtree:/run/secrets/talent-hiring/config/
+            - name: EUREKA_CLIENT_ENABLED
+              value: "false"
+            - name: JDK_JAVA_OPTIONS
+              value: -XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+              value: 30s
+          ports:
+            - name: http
+              containerPort: 8087
+              protocol: TCP
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8087
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8087
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8087
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: offer-service-secrets
+              mountPath: /run/secrets/talent-hiring
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: offer-service-secrets
+          secret:
+            secretName: offer-service-secrets
+            defaultMode: 288
+            items:
+              - key: auth_jwt_public_key.pem
+                path: auth_jwt_public_key.pem
+              - key: offer_service_private_key.pem
+                path: offer_service_private_key.pem
+              - key: config__spring.datasource.password
+                path: config/spring.datasource.password
+              - key: config__offer.public-token.secret
+                path: config/offer.public-token.secret
+              - key: config__eureka-registry.password
+                path: config/eureka-registry.password
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

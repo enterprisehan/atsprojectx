@@ -1,0 +1,15 @@
+image:
+  repository: 192.168.1.7:5000/discovery-server
+
+service:
+  port: 8761
+
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  DISCOVERY_SERVER_ADDRESS: "0.0.0.0"
+  DISCOVERY_SERVER_HOSTNAME: "discovery-server"
+  DISCOVERY_SERVER_CLIENT_USERNAME: "registry-client"
+  DISCOVERY_SERVER_DASHBOARD_USERNAME: "registry-admin"
+  DISCOVERY_SERVER_REGISTRY_READER_USERNAME: "registry-reader"
+

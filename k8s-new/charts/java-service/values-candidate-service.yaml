@@ -1,0 +1,19 @@
+image:
+  repository: 192.168.1.7:5000/candidate-service
+
+service:
+  port: 8083
+
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/candidate_db?options=-c%20TimeZone=Asia%2FKolkata"
+  AUTH_JWT_PUBLIC_KEY: "/run/secrets/talent-hiring/auth_jwt_public_key.pem"
+  APPLICATION_SERVICE_TOKEN_PUBLIC_KEY: "/run/secrets/talent-hiring/application_service_token_public_key.pem"
+  DOCUMENT_SERVICE_URL: "http://document-service:8085"
+  AUDIT_SERVICE_URL: "http://audit-service:8092"
+  EUREKA_CLIENT_ENABLED: "true"
+  EUREKA_DEFAULT_ZONE: "http://discovery-server:8761/eureka/"
+  EUREKA_INSTANCE_HOSTNAME: "candidate-service"
+  EUREKA_REGISTRY_USERNAME: "registry-client"
+

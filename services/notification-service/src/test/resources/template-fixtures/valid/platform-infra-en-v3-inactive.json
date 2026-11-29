@@ -1,0 +1,10 @@
+{
+  "key": "INFRA_TEST_TEMPLATE",
+  "version": 3,
+  "locale": "en",
+  "active": false,
+  "defaultVersion": false,
+  "variables": ["name", "reference"],
+  "subject": "v3 retired {{name}}",
+  "textBody": "v3 {{name}} {{reference}}"
+}

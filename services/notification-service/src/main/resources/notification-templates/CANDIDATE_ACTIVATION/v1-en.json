@@ -1,0 +1,16 @@
+{
+  "tenantId": null,
+  "key": "CANDIDATE_ACTIVATION",
+  "version": 1,
+  "locale": "en",
+  "active": true,
+  "defaultVersion": true,
+  "variables": [
+    "candidateName",
+    "activationExpiry",
+    "activationLink"
+  ],
+  "subject": "Activate your candidate account",
+  "textBody": "Hello {{candidateName}},\n\nYour candidate account has been created.\n\nPlease activate your account using the link below:\n\n{{activationLink}}\n\nThis activation link expires in {{activationExpiry}}.\n\nIf you were not expecting this account, please contact the hiring team handling your application.\n\nKind regards,\nThe Hiring Team",
+  "htmlBody": "<p>Hello {{candidateName}},</p>\n<p>Your candidate account has been created.</p>\n<p>Please activate your account using the link below:<br>{{activationLink}}</p>\n<p>This activation link expires in {{activationExpiry}}.</p>\n<p>If you were not expecting this account, please contact the hiring team handling your application.</p>\n<p>Kind regards,<br>The Hiring Team</p>"
+}

@@ -1,0 +1,93 @@
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: jenkins
+  containers:
+    - name: jnlp
+      image: 192.168.1.7:5000/jenkins/custom-agent:latest
+      securityContext:
+        privileged: true
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+        limits:
+          cpu: "1500m"
+          memory: "2Gi"
+'''
+    }
+  }
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+  }
+
+  parameters {
+    string(name: 'NAMESPACE', defaultValue: 'projectx', description: 'Target Kubernetes namespace')
+    string(name: 'RELEASE_NAME', defaultValue: 'frontend', description: 'Helm release name')
+    booleanParam(name: 'ENABLE_INGRESS', defaultValue: true, description: 'Expose via Ingress (atsapp.hd.lan)')
+  }
+
+  environment {
+    REGISTRY       = '192.168.1.7:5000'
+    IMAGE_NAME     = 'frontend'
+    IMAGE_TAG      = "${BUILD_NUMBER}"
+    CHART_PATH     = 'k8s-new/charts/frontend'
+    VALUES_FILE    = 'k8s-new/charts/frontend/values.yaml'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Build & Push Image') {
+      steps {
+        sh '''
+          docker build \
+            -t ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG} \
+            -t ${REGISTRY}/${IMAGE_NAME}:latest \
+            ./frontend
+
+          docker push ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}
+          docker push ${REGISTRY}/${IMAGE_NAME}:latest
+        '''
+      }
+    }
+
+    stage('Helm Lint & Deploy') {
+      steps {
+        sh '''
+          helm lint ${CHART_PATH} -f ${VALUES_FILE}
+
+          helm upgrade --install ${RELEASE_NAME} ${CHART_PATH} \
+            --namespace ${NAMESPACE} \
+            --create-namespace \
+            -f ${VALUES_FILE} \
+            --set image.repository=${REGISTRY}/${IMAGE_NAME} \
+            --set image.tag=${IMAGE_TAG} \
+            --set ingress.enabled=${ENABLE_INGRESS} \
+            --wait \
+            --timeout 5m
+        '''
+      }
+    }
+  }
+
+  post {
+    success {
+      echo "Frontend deployed: ${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG} -> namespace ${params.NAMESPACE}"
+    }
+    failure {
+      echo "Frontend build/deploy failed for build #${BUILD_NUMBER}"
+    }
+  }
+}

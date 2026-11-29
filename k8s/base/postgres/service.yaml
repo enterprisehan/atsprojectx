@@ -1,0 +1,38 @@
+# "postgres": the address the services connect to (jdbc:postgresql://postgres:5432/...),
+# the same host name as in Compose. A ClusterIP keeps it stable across pod restarts.
+# No external exposure: no NodePort, LoadBalancer or Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP
+---
+# Governing Service of the StatefulSet (stable pod DNS name
+# postgres-0.postgres-headless). Not meant for clients.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-headless
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP

@@ -1,0 +1,34 @@
+# Base: what every environment shares. No environment-specific values here
+# (hosts, storage classes, replica counts, resource sizes, image registries);
+# those belong in an overlay under k8s/overlays/.
+#
+# Later steps add one directory per component (PostgreSQL, each service, the
+# API gateway), each with its own kustomization.yaml, listed under resources.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Every namespaced resource added later is placed in this namespace.
+namespace: talent-hiring
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: talent-hiring
+    # Metadata only: never added to selectors, which cannot change after a
+    # Deployment exists.
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - postgres
+  - auth-service
+  - notification-service
+  - document-service
+  - clamav
+  - job-service
+  - application-service
+  - candidate-service
+  - interview-service
+  - offer-service
+  - audit-service
+  - ai-service
+  - api-gateway

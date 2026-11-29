@@ -1,0 +1,42 @@
+# "auth-service": ingress allowed only from the services that call it, on its
+# only port (8081: API, /internal and health). Egress is not restricted.
+#
+# Callers (each sets AUTH_SERVICE_URL to this service):
+#   api-gateway           /api/v1/auth/**, /api/v1/users/**, /api/v1/roles/**
+#   application-service   /api/v1/users/me, /internal/v1/candidate-accounts/provision
+#   interview-service     /api/v1/users/me, /api/v1/users/attendee-options
+#   job-service           /api/v1/users/names
+#   notification-service  /internal/v1/candidate-activation-links/resolve
+# A new caller must be added here, or its requests to auth-service time out.
+#
+# Pods in other namespaces are never allowed. Kubelet probes are unaffected
+# (verified on the local kindnet cluster); kubectl port-forward does not pass
+# through NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: auth-service-ingress
+  labels:
+    app.kubernetes.io/name: auth-service
+    app.kubernetes.io/component: service
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: auth-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - api-gateway
+                  - application-service
+                  - interview-service
+                  - job-service
+                  - notification-service
+      ports:
+        - protocol: TCP
+          port: 8081

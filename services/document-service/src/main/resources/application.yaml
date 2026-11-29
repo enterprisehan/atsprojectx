@@ -1,0 +1,116 @@
+spring:
+  application:
+    name: document-service
+
+  datasource:
+    url: ${DOCUMENT_DB_URL:jdbc:postgresql://localhost:5432/document_db?options=-c%20TimeZone=Asia%2FKolkata}
+    username: ${DOCUMENT_DB_USERNAME:document_user}
+    password: ${DOCUMENT_DB_PASSWORD:document_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:5}
+      minimum-idle: ${HIKARI_MIN_IDLE:1}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # The registry's state never changes this service's health (see management below).
+  cloud:
+    discovery:
+      client:
+        health-indicator:
+          enabled: false
+        composite-indicator:
+          enabled: false
+
+server:
+  port: 8085
+
+auth:
+  jwt:
+    # No override configured -> falls back to the bundled DEV-ONLY public key
+    # under src/main/resources/keys/. Production MUST set this.
+    public-key: ${AUTH_JWT_PUBLIC_KEY:}
+
+# Application Service's service-token PUBLIC key (inline PEM or file path), the
+# only key accepted on /internal/**. No default and nothing bundled: unset closes
+# the internal boundary (every service token is refused). Never a private key.
+application-service:
+  service-token:
+    public-key: ${APPLICATION_SERVICE_TOKEN_PUBLIC_KEY:}
+
+document:
+  # POST /internal/v1/applications/{id}/resume. Off by default: while false the
+  # whole /internal/** chain denies every request, valid token or not. When true,
+  # a missing or invalid APPLICATION_SERVICE_TOKEN_PUBLIC_KEY fails startup in
+  # every profile.
+  internal-resume-upload:
+    enabled: ${INTERNAL_RESUME_UPLOAD_ENABLED:false}
+  # ClamAV (clamd) for the internal resume upload: every file is streamed to it
+  # (INSTREAM) before anything is stored. Fail closed: no verdict -> 503
+  # SCAN_UNAVAILABLE. With the upload enabled, a missing CLAMAV_HOST fails startup.
+  # clamd's StreamMaxLength must exceed the 10 MB resume limit.
+  malware-scan:
+    clamav:
+      host: ${CLAMAV_HOST:}
+      port: ${CLAMAV_PORT:3310}
+      connect-timeout: ${CLAMAV_CONNECT_TIMEOUT:2s}
+      read-timeout: ${CLAMAV_READ_TIMEOUT:30s}
+      total-timeout: ${CLAMAV_TOTAL_TIMEOUT:45s}
+      chunk-size: ${CLAMAV_CHUNK_SIZE:65536}
+  storage:
+    type: local
+    local:
+      root-dir: ${DOCUMENT_STORAGE_ROOT:./storage}
+
+# Service registry (discovery-server). Off unless EUREKA_CLIENT_ENABLED=true (the
+# Docker stack sets it); natively and in tests the service runs exactly as before.
+# Registration is retried in the background, so the service starts and stays up
+# whether or not the registry is reachable.
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:false}
+    register-with-eureka: true
+    # Registers only; this service looks nothing up in the registry.
+    fetch-registry: false
+    # Never put credentials in this URL: the Eureka client logs its endpoint URL,
+    # user info included, whenever a request fails. EurekaRegistryClientConfig
+    # sends them as a Basic header instead.
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    # The name other containers reach this service by (the Compose service name),
+    # never the container ID. Eureka also reports an ipAddr; it is informational.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: false
+    instance-id: ${spring.application.name}:${HOSTNAME:local}:${server.port}
+
+# discovery-server's client account (never its dashboard account). No defaults:
+# with eureka.client.enabled=true, startup fails unless both are set. In Docker the
+# password is the file config/eureka-registry.password (config tree).
+eureka-registry:
+  username: ${EUREKA_REGISTRY_USERNAME:}
+  password: ${EUREKA_REGISTRY_PASSWORD:}
+
+# This service's Docker health check gates the gateway's start, so a registry
+# outage or an OUT_OF_SERVICE override in the registry must not turn it DOWN.
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: ${MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED:true}
+  health:
+    eureka:
+      enabled: false
+
+audit:
+  service-url: ${AUDIT_SERVICE_URL:http://localhost:8092}
+  internal-secret: ${AUDIT_INTERNAL_SECRET:}
+  client:
+    enabled: ${AUDIT_CLIENT_ENABLED:true}

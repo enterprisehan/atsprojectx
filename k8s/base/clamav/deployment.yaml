@@ -1,0 +1,147 @@
+# clamav: the malware scanner for document-service's internal resume upload
+# (Phase B, F6b). clamd on TCP 3310 (INSTREAM); see services/clamav.
+#
+# Provenance:
+#   Build context: services/clamav (built locally, never pushed)
+#   Base image:    clamav/clamav:1.4@sha256:982e28f90061d0e66eb03276419f589a47c9fa601e985e472fc2f6c64b497ca0 (ClamAV 1.4.6)
+#   Image ID:      sha256:40b7db75784ee166c81e7b283c0b575591c5224f07ce135d3cd6a7b6df7fb642
+#   Image tag:     talent-hiring/clamav:1.4.6-th1
+#   Verified (2026-10-29): runs as 100:101 with a read-only root filesystem and all
+#   capabilities dropped; Eicar-Test-Signature detected over INSTREAM.
+#
+# Pod Security "restricted": non-root UID 100 / GID 101 (the image's clamav
+#   user), no privilege escalation, all capabilities dropped, RuntimeDefault
+#   seccomp, read-only root filesystem. Never the official /init entrypoint
+#   (it needs root). Writable: /var/lib/clamav (signatures PVC) and /tmp (emptyDir).
+#
+# Signatures:
+#   init "signatures"   seeds an empty PVC from the signatures bundled in the
+#                       image, then one freshclam update over HTTPS. Succeeds with
+#                       a complete database even if the update fails; fails (and
+#                       clamd never starts) with none.
+#   sidecar "freshclam" updates every 2 hours; clamd reloads by itself every
+#                       10 minutes (SelfCheck), next to the loaded set
+#                       (ConcurrentDatabaseReload), so scanning never pauses.
+#   The PVC keeps the database across restarts, so a restart does not
+#   re-download ~300 MB (the mirror rate-limits repeated downloads).
+#
+# Network: see networkpolicy.yaml. Ingress only from document-service on 3310;
+#   egress only DNS and HTTPS to public addresses (the updaters share the pod's
+#   network namespace with clamd, so the pod as a whole has that egress).
+#
+# No Secret, no service-account token, no service links. Sizes: overlay.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  labels:
+    app.kubernetes.io/name: clamav
+    app.kubernetes.io/component: scanner
+spec:
+  replicas: 1
+  # RWO signatures volume, and a second pod would need another 1.5-3 GiB.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: clamav
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: clamav
+        app.kubernetes.io/component: scanner
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: signatures
+          image: talent-hiring/clamav:1.4.6-th1
+          imagePullPolicy: IfNotPresent
+          command: ["update-signatures"]
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: signatures
+              mountPath: /var/lib/clamav
+            - name: updater-tmp
+              mountPath: /tmp
+      containers:
+        - name: clamd
+          image: talent-hiring/clamav:1.4.6-th1
+          imagePullPolicy: IfNotPresent
+          command: ["clamd", "--foreground", "--config-file=/etc/clamav/clamd.conf"]
+          ports:
+            - name: clamd
+              containerPort: 3310
+              protocol: TCP
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # Loading ~3.6M signatures takes about 15-60 s.
+          startupProbe:
+            exec:
+              command: ["/usr/local/bin/clamd-ping"]
+            periodSeconds: 10
+            timeoutSeconds: 8
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: ["/usr/local/bin/clamd-ping"]
+            periodSeconds: 15
+            timeoutSeconds: 8
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["/usr/local/bin/clamd-ping"]
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 4
+          volumeMounts:
+            - name: signatures
+              mountPath: /var/lib/clamav
+            - name: tmp
+              mountPath: /tmp
+        - name: freshclam
+          image: talent-hiring/clamav:1.4.6-th1
+          imagePullPolicy: IfNotPresent
+          command: ["freshclam", "--daemon", "--foreground", "--config-file=/etc/clamav/freshclam.conf"]
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: signatures
+              mountPath: /var/lib/clamav
+            - name: updater-tmp
+              mountPath: /tmp
+      volumes:
+        - name: signatures
+          persistentVolumeClaim:
+            claimName: clamav-signatures-pvc
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: updater-tmp
+          emptyDir:
+            sizeLimit: 64Mi

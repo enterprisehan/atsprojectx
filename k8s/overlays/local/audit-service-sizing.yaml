@@ -1,0 +1,28 @@
+# audit-service sizes for a developer machine (Docker Desktop Kubernetes).
+# Limit is aligned with Compose JAVA_SERVICE_MEMORY_LIMIT (768m).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: audit-service
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+

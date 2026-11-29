@@ -1,0 +1,26 @@
+image:
+  repository: 192.168.1.7:5000/api-gateway
+
+service:
+  port: 8080
+
+managementPort: 8091
+
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  GATEWAY_DISCOVERY_ENABLED: "true"
+  EUREKA_CLIENT_ENABLED: "true"
+  EUREKA_DEFAULT_ZONE: "http://discovery-server:8761/eureka/"
+  EUREKA_REGISTRY_USERNAME: "registry-reader"
+  AUTH_SERVICE_URL: "http://auth-service:8081"
+  JOB_SERVICE_URL: "http://job-service:8082"
+  CANDIDATE_SERVICE_URL: "http://candidate-service:8083"
+  APPLICATION_SERVICE_URL: "http://application-service:8084"
+  DOCUMENT_SERVICE_URL: "http://document-service:8085"
+  INTERVIEW_SERVICE_URL: "http://interview-service:8086"
+  OFFER_SERVICE_URL: "http://offer-service:8087"
+  AI_SERVICE_URL: "http://ai-service:8088"
+  AUDIT_SERVICE_URL: "http://audit-service:8092"
+  GATEWAY_FRONTEND_LOCATION: "file:/app/frontend/"
+

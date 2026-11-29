@@ -1,0 +1,19 @@
+# "auth-service": ClusterIP service for internal cluster traffic.
+# Keeps the same service name as Docker Compose.
+# Internal only: no NodePort, LoadBalancer or Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  labels:
+    app.kubernetes.io/name: auth-service
+    app.kubernetes.io/component: service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: auth-service
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081
+      protocol: TCP

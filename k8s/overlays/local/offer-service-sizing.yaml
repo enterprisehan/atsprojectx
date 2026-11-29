@@ -1,0 +1,18 @@
+# offer-service sizes for a developer machine (Docker Desktop Kubernetes).
+# Limit is aligned with Compose JAVA_SERVICE_MEMORY_LIMIT (768m).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: offer-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: offer-service
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi

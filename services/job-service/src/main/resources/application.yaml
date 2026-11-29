@@ -1,0 +1,109 @@
+spring:
+  application:
+    name: job-service
+
+  datasource:
+    url: ${JOB_DB_URL:jdbc:postgresql://localhost:5432/job_db?options=-c%20TimeZone=Asia%2FKolkata}
+    username: ${JOB_DB_USERNAME:job_user}
+    password: ${JOB_DB_PASSWORD:job_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:5}
+      minimum-idle: ${HIKARI_MIN_IDLE:1}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # The registry's state never changes this service's health (see management below).
+  cloud:
+    discovery:
+      client:
+        health-indicator:
+          enabled: false
+        composite-indicator:
+          enabled: false
+
+server:
+  port: 8082
+
+auth:
+  jwt:
+    # No override configured -> falls back to the bundled DEV-ONLY public key
+    # under src/main/resources/keys/. Production MUST set this — see
+    # keys/README.md. Value may be inline PEM content or a filesystem path.
+    public-key: ${AUTH_JWT_PUBLIC_KEY:}
+
+document-service:
+  base-url: ${DOCUMENT_SERVICE_URL:http://localhost:8085}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  # Longer read for document-service: it streams files up to 15MB.
+  connect-timeout: ${DOCUMENT_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${DOCUMENT_SERVICE_READ_TIMEOUT:30s}
+
+# Requirements report (GET /analytics/requirements-report) reads pipeline
+# counts from application-service and display names from auth-service.
+application-service:
+  base-url: ${APPLICATION_SERVICE_URL:http://localhost:8084}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  connect-timeout: ${APPLICATION_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${APPLICATION_SERVICE_READ_TIMEOUT:5s}
+  # Application Service's RS256 service-token public key: verifies the token on
+  # GET /internal/v1/jobs/{id}/candidate-view (the candidate portal's job details).
+  # Inline PEM or file path. Empty -> the internal boundary is CLOSED.
+  service-token:
+    public-key: ${APPLICATION_SERVICE_TOKEN_PUBLIC_KEY:}
+
+auth-service:
+  base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  connect-timeout: ${AUTH_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${AUTH_SERVICE_READ_TIMEOUT:5s}
+
+# Service registry (discovery-server). Off unless EUREKA_CLIENT_ENABLED=true (the
+# Docker stack sets it); natively and in tests the service runs exactly as before.
+# Registration is retried in the background, so the service starts and stays up
+# whether or not the registry is reachable. Registration only: the three clients
+# above keep calling their configured base URLs; nothing is looked up.
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:false}
+    register-with-eureka: true
+    # Registers only; this service looks nothing up in the registry.
+    fetch-registry: false
+    # Never put credentials in this URL: the Eureka client logs its endpoint URL,
+    # user info included, whenever a request fails. EurekaRegistryClientConfig
+    # sends them as a Basic header instead.
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    # The name other containers reach this service by (the Compose service name),
+    # never the container ID. Eureka also reports an ipAddr; it is informational.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: false
+    instance-id: ${spring.application.name}:${HOSTNAME:local}:${server.port}
+
+# discovery-server's client account (never its dashboard account). No defaults:
+# with eureka.client.enabled=true, startup fails unless both are set. In Docker the
+# password is the file config/eureka-registry.password (config tree).
+eureka-registry:
+  username: ${EUREKA_REGISTRY_USERNAME:}
+  password: ${EUREKA_REGISTRY_PASSWORD:}
+
+# This service's Docker health check gates the gateway's start, so a registry
+# outage or an OUT_OF_SERVICE override in the registry must not turn it DOWN.
+management:
+  health:
+    eureka:
+      enabled: false
+
+audit:
+  service-url: ${AUDIT_SERVICE_URL:http://localhost:8092}
+  internal-secret: ${AUDIT_INTERNAL_SECRET:}
+  client:
+    enabled: ${AUDIT_CLIENT_ENABLED:true}

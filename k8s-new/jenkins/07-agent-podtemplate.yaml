@@ -1,0 +1,115 @@
+# Standalone PodTemplate reference manifest.
+#
+# This file documents the agent pod shape that Jenkins' Kubernetes plugin will
+# spin up for each build.  It is NOT applied with kubectl – the template is
+# declared inside the JCasC ConfigMap (04-configmap-casc.yaml) and loaded by
+# the plugin automatically.
+#
+# Keep this file in sync with the JCasC template so it can be used as:
+#   - A quick reference for pipeline authors (what labels/containers are available)
+#   - A base for kubectl debug runs:
+#       kubectl run agent-debug --image=192.168.1.7:5000/jenkins/inbound-agent:latest \
+#         -n jenkins --restart=Never --rm -it -- bash
+#
+# ─── Pod shape ────────────────────────────────────────────────────────────────
+#
+#   label       : k8s-agent            ← use in Jenkinsfile: agent { label 'k8s-agent' }
+#   containers  :
+#     jnlp      : inbound-agent        ← Jenkins remoting (always present)
+#     docker    : docker:dind          ← Docker daemon sidecar for image builds
+#
+# ─── Jenkinsfile usage ────────────────────────────────────────────────────────
+#
+#   pipeline {
+#     agent { label 'k8s-agent' }
+#     stages {
+#       stage('Build') {
+#         steps {
+#           container('docker') {
+#             sh 'docker build -t 192.168.1.7:5000/myapp:${BUILD_NUMBER} .'
+#             sh 'docker push 192.168.1.7:5000/myapp:${BUILD_NUMBER}'
+#           }
+#         }
+#       }
+#     }
+#   }
+#
+# ─── Custom pod template (inline in Jenkinsfile) ──────────────────────────────
+#
+#   podTemplate(
+#     label: 'custom-agent',
+#     # No imagePullSecrets needed – registry is unauthenticated.
+#     containers: [
+#       containerTemplate(
+#         name: 'maven',
+#         image: '192.168.1.7:5000/library/maven:3.9-eclipse-temurin-21',
+#         ttyEnabled: true,
+#         resourceRequestMemory: '1Gi',
+#         resourceLimitMemory:   '2Gi'
+#       )
+#     ]
+#   ) {
+#     node('custom-agent') {
+#       container('maven') {
+#         sh 'mvn -B package'
+#       }
+#     }
+#   }
+#
+apiVersion: v1
+kind: Pod
+metadata:
+  # This manifest is for REFERENCE ONLY – not applied by kubectl.
+  name: jenkins-agent-example
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: jenkins-agent
+    app.kubernetes.io/component: jenkins-agent
+    app.kubernetes.io/part-of: jenkins
+spec:
+  serviceAccountName: jenkins
+  restartPolicy: Never
+
+  # No imagePullSecrets – registry at 192.168.1.7:5000 has no authentication.
+
+  containers:
+    # ── 1. Jenkins remoting (JNLP / inbound-agent) ──────────────────────────
+    - name: jnlp
+      image: 192.168.1.7:5000/jenkins/inbound-agent:latest
+      env:
+        - name: DOCKER_HOST
+          value: tcp://localhost:2376
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "512Mi"
+        limits:
+          cpu: "1000m"
+          memory: "1Gi"
+      volumeMounts:
+        - name: workspace
+          mountPath: /home/jenkins/agent
+
+    # ── 2. Docker-in-Docker sidecar ──────────────────────────────────────────
+    - name: docker
+      image: 192.168.1.7:5000/library/docker:dind
+      securityContext:
+        privileged: true
+      env:
+        - name: DOCKER_TLS_CERTDIR
+          value: ""
+      resources:
+        requests:
+          cpu: "200m"
+          memory: "256Mi"
+        limits:
+          cpu: "500m"
+          memory: "512Mi"
+      volumeMounts:
+        - name: workspace
+          mountPath: /home/jenkins/agent
+
+  volumes:
+    - name: workspace
+      emptyDir: {}
+

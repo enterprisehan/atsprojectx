@@ -1,0 +1,29 @@
+# OPTIONAL: NodePort service for local developer access to Postgres
+# (mirrors 127.0.0.1:15432 in docker-compose).
+# DO NOT apply this in production — use a bastion / port-forward instead.
+#
+# To apply:  kubectl apply -f 06-service-nodeport.yaml
+# To access: psql -h <node-ip> -p 30432 -U postgres
+#
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-nodeport
+  namespace: projectx
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: projectx
+  annotations:
+    note: "Development-only. Remove before deploying to production."
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      nodePort: 30432   # Mirrors host port 15432 in compose; adjust if needed.
+      protocol: TCP
+

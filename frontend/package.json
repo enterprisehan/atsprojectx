@@ -1,0 +1,37 @@
+{
+  "name": "hanats-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HAN ATS — React frontend (same design & flow as the legacy SPA, backed by the FastAPI API).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@tanstack/react-table": "^8.20.5",
+    "framer-motion": "^13.0.0",
+    "lucide-react": "^1.29.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.84.0",
+    "react-router-dom": "^6.26.2",
+    "sonner": "^2.0.7",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.0.1",
+    "@testing-library/user-event": "^14.5.2",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.5.4",
+    "jsdom": "^25.0.1",
+    "postcss": "^8.5.26",
+    "tailwindcss": "^4.3.3",
+    "vite": "^5.4.8",
+    "vitest": "^2.1.4"
+  }
+}

@@ -1,0 +1,67 @@
+# Number of frontend Nginx pod replicas to run
+replicaCount: 1
+
+# Container image built from frontend/Dockerfile and pushed to the local registry
+image:
+  repository: 192.168.1.7:5000/hdfrontend   # Registry and image name
+  tag: v1                             # Overridden by Jenkins with BUILD_NUMBER
+  pullPolicy: IfNotPresent                # Pull only if not already cached on the node
+
+# Optional overrides for chart resource naming
+nameOverride: ""                          # Override the chart name
+fullnameOverride: ""                      # Override the full release-prefixed resource name
+
+# Internal ClusterIP service (used by Ingress and in-cluster callers)
+service:
+  type: ClusterIP
+  port: 80                                # Service port mapped to container port 80
+
+# Optional NodePort service for direct browser access without Ingress
+nodePortService:
+  enabled: true                           # Set to false in production if using Ingress only
+  port: 80                                # Service port
+  nodePort: 30080                         # External node port (http://<node-ip>:30080)
+
+# Optional Ingress to expose the frontend via an HTTP host (e.g. frontend.hd.lan)
+ingress:
+  enabled: true                          # Set to true (or pass --set ingress.enabled=true) to create Ingress
+  className: nginx                        # IngressClass name (matches cluster nginx ingress controller)
+  annotations: {}                         # Extra Ingress annotations (e.g. nginx.ingress.kubernetes.io/...)
+  host: atsapp.hd.lan                   # Hostname routed to the frontend service
+  path: /                                 # URL path prefix
+  pathType: Prefix                        # Kubernetes Ingress path matching type
+
+# Nginx reverse-proxy settings (rendered into /etc/nginx/conf.d/default.conf)
+nginx:
+  resolver: 10.96.0.10                    # Cluster DNS IP (kube-dns); defers upstream lookup to request time
+  apiUpstream: http://api-gateway:8080    # Upstream service URL for /api/ requests
+  readTimeout: 120s                       # proxy_read_timeout for API responses
+
+# HTTP health probes against the static Nginx index page
+probes:
+  liveness:
+    path: /index.html                     # Endpoint checked to verify container is alive
+    initialDelaySeconds: 10               # Wait before first liveness check
+    periodSeconds: 10                     # How often to check
+    timeoutSeconds: 3                     # Probe timeout
+    failureThreshold: 3                   # Failures before restarting the container
+  readiness:
+    path: /index.html                     # Endpoint checked before routing Service traffic
+    initialDelaySeconds: 5                # Wait before first readiness check
+    periodSeconds: 5                      # How often to check
+    timeoutSeconds: 3                     # Probe timeout
+    failureThreshold: 3                   # Failures before marking pod NotReady
+
+# CPU and memory requests/limits for the frontend container
+resources:
+  requests:
+    cpu: "100m"                           # Guaranteed CPU
+    memory: "128Mi"                       # Guaranteed memory
+  limits:
+    cpu: "500m"                           # Max CPU cap
+    memory: "256Mi"                       # Max memory cap
+
+# Pod scheduling constraints (optional)
+nodeSelector: {}                          # Restrict scheduling to nodes with matching labels
+tolerations: []                           # Allow scheduling onto tainted nodes
+affinity: {}                              # Pod/node affinity and anti-affinity rules

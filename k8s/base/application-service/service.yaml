@@ -1,0 +1,19 @@
+# "application-service": ClusterIP service for internal cluster traffic.
+# Keeps the same service name as Docker Compose.
+# Internal only: no NodePort, LoadBalancer or Ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: application-service
+  labels:
+    app.kubernetes.io/name: application-service
+    app.kubernetes.io/component: service
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: application-service
+  ports:
+    - name: http
+      port: 8084
+      targetPort: 8084
+      protocol: TCP

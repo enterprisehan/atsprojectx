@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: jenkins
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/part-of: jenkins
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: jenkins
+      app.kubernetes.io/component: controller
+  strategy:
+    # Single JENKINS_HOME on a ReadWriteOnce PVC – must use Recreate.
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: jenkins
+        app.kubernetes.io/component: controller
+        app.kubernetes.io/part-of: jenkins
+    spec:
+      serviceAccountName: jenkins      # RBAC for Kubernetes plugin (02-rbac.yaml)
+      securityContext:
+        fsGroup: 1000                  # jenkins group owns the PVC mount
+        runAsUser: 1000                # jenkins user inside the container
+
+      # Registry at 192.168.1.7:5000 is unauthenticated (plain registry:2, no REGISTRY_AUTH).
+      # No imagePullSecrets needed. Ensure nodes allow this insecure HTTP registry –
+      # see k8s-new/jenkins/03-registry-secret.yaml for containerd/Docker config steps.
+
+      initContainers:
+        # Ensure JENKINS_HOME is owned by uid 1000 (jenkins) on first run.
+        - name: fix-permissions
+          image: busybox:latest
+          command: ["sh", "-c", "chown -R 1000:1000 /var/jenkins_home"]
+          volumeMounts:
+            - name: jenkins-home
+              mountPath: /var/jenkins_home
+          securityContext:
+            runAsUser: 0               # root, only for chown
+
+      containers:
+        - name: jenkins
+          image: 192.168.1.7:5000/jenkins:2.580.3
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: agent
+              containerPort: 50000      # JNLP agent tunnel port
+              protocol: TCP
+
+          env:
+            # Point Jenkins to the JCasC config directory (04-configmap-casc.yaml).
+            - name: CASC_JENKINS_CONFIG
+              value: /var/jenkins_home/casc_configs
+
+            # Skip the setup wizard on first boot (JCasC handles everything).
+            - name: JAVA_OPTS
+              value: >-
+                -Djenkins.install.runSetupWizard=false
+                -XX:MaxRAMPercentage=75
+                -XX:+ExitOnOutOfMemoryError
+
+          volumeMounts:
+            - name: jenkins-home
+              mountPath: /var/jenkins_home
+
+            # JCasC configuration (auto-reloaded by the plugin on change).
+            - name: jenkins-casc
+              mountPath: /var/jenkins_home/casc_configs
+              readOnly: true
+
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+
+      volumes:
+        # 100 Gi Jenkins home – backed by /container on the host (01-pv-pvc.yaml).
+        - name: jenkins-home
+          persistentVolumeClaim:
+            claimName: jenkins-pvc
+
+        # JCasC config loaded from the ConfigMap (04-configmap-casc.yaml).
+        - name: jenkins-casc
+          configMap:
+            name: jenkins-casc
+

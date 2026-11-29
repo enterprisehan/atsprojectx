@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property name="serviceName" value="notification-service"/>
+    <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="${serviceName}"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LoggingEventCompositeJsonEncoder">
+            <providers>
+                <timestamp>
+                    <fieldName>timestamp</fieldName>
+                    <timeZone>Asia/Kolkata</timeZone>
+                    <pattern>yyyy-MM-dd'T'HH:mm:ss.SSSXXX</pattern>
+                </timestamp>
+                <pattern>
+                    <pattern>
+                        {
+                            "service": "${appName:-${serviceName}}",
+                            "serviceName": "${appName:-${serviceName}}"
+                        }
+                    </pattern>
+                </pattern>
+                <logLevel>
+                    <fieldName>level</fieldName>
+                </logLevel>
+                <loggerName>
+                    <fieldName>loggerName</fieldName>
+                </loggerName>
+                <threadName>
+                    <fieldName>threadName</fieldName>
+                </threadName>
+                <mdc/>
+                <message>
+                    <fieldName>message</fieldName>
+                </message>
+                <stackTrace>
+                    <fieldName>stackTrace</fieldName>
+                    <throwableConverter class="net.logstash.logback.stacktrace.ShortenedThrowableConverter">
+                        <maxDepthPerThrowable>30</maxDepthPerThrowable>
+                        <maxLength>2048</maxLength>
+                        <shortenedClassNameLength>20</shortenedClassNameLength>
+                        <rootCauseFirst>true</rootCauseFirst>
+                    </throwableConverter>
+                </stackTrace>
+            </providers>
+        </encoder>
+    </appender>
+
+    <!-- Prevent RestClient and framework from dumping payload bodies and sensitive tokens at DEBUG -->
+    <!-- Prevent transport and wire-level HTTP header/payload tracing -->
+    <logger name="org.apache.hc" level="INFO"/>
+    <logger name="org.springframework.web.client" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

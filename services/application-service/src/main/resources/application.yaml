@@ -1,0 +1,211 @@
+spring:
+  application:
+    name: application-service
+
+  datasource:
+    url: ${APPLICATION_DB_URL:jdbc:postgresql://localhost:5432/application_db?options=-c%20TimeZone=Asia%2FKolkata}
+    username: ${APPLICATION_DB_USERNAME:application_user}
+    password: ${APPLICATION_DB_PASSWORD:application_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:5}
+      minimum-idle: ${HIKARI_MIN_IDLE:1}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+    username: ${SPRING_MAIL_USERNAME:}
+    password: ${SPRING_MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${SPRING_MAIL_SMTP_STARTTLS:false}
+
+  # The registry's state never changes this service's health (see management below).
+  cloud:
+    discovery:
+      client:
+        health-indicator:
+          enabled: false
+        composite-indicator:
+          enabled: false
+
+server:
+  # NOT 8083 — that's candidate-service's port (see JAVA_MIGRATION_BLUEPRINT.md
+  # §7 item 2: application-service and candidate-service both defaulted to
+  # 8083). candidate-service.base-url below points at 8083 for a reason.
+  port: 8084
+
+auth:
+  jwt:
+    public-key: ${AUTH_JWT_PUBLIC_KEY:}
+
+# Offer Service's RS256 public key (inline PEM or file path) — verifies the
+# service tokens on /internal/**. Empty and no bundled
+# keys/offer_service_public_key.pem → the internal boundary rejects every call.
+offer-service:
+  jwt:
+    public-key: ${OFFER_SERVICE_JWT_PUBLIC_KEY:}
+
+# Interview Service's public key, verifying its service tokens on /internal/**.
+# Inline PEM or file path. Nothing is bundled: empty means every Interview Service
+# token is rejected, and Offer Service's tokens are unaffected.
+interview-service:
+  jwt:
+    public-key: ${INTERVIEW_SERVICE_JWT_PUBLIC_KEY:}
+
+application:
+  mail:
+    from: ${APPLICATION_MAIL_FROM:no-reply@talent-hiring.local}
+    hr-admin: ${HR_ADMIN_EMAIL:hradmin@gmail.com}
+    enabled: ${APPLICATION_MAIL_ENABLED:true}
+  # May a logged-in user take l1.feedback / l2.feedback directly? true only while a
+  # pre-Part-B interview-service image runs (see P1_PANELIST_FEEDBACK_RUNBOOK section 8).
+  # false refuses them on every route; Interview Service's signed event still applies.
+  interview-feedback:
+    user-actions-enabled: ${INTERVIEW_FEEDBACK_USER_ACTIONS_ENABLED:false}
+
+  public-token:
+    secret: ${APPLICATION_PUBLIC_TOKEN_SECRET:local-development-public-token-secret-change-me-32chars}
+
+  # Durable candidate account provisioning (Candidate Lifecycle Step 4): the
+  # candidate_account_provisioning_outbox relay to auth-service. Bounded
+  # backoff, the same schedule as offer-service's relays: 5s, 30s, 2m, 10m,
+  # then hourly — 4 short tries plus 24 hourly ones (~1 day) before an event is
+  # marked FAILED. Permanent errors (missing candidate, business conflicts,
+  # invalid requests) fail at once.
+  account-provisioning:
+    connect-timeout: ${ACCOUNT_PROVISIONING_CONNECT_TIMEOUT:2s}
+    read-timeout: ${ACCOUNT_PROVISIONING_READ_TIMEOUT:5s}
+    relay:
+      enabled: ${ACCOUNT_PROVISIONING_RELAY_ENABLED:true}
+      interval: ${ACCOUNT_PROVISIONING_RELAY_INTERVAL:5s}
+      initial-delay: ${ACCOUNT_PROVISIONING_RELAY_INITIAL_DELAY:10s}
+      batch-size: ${ACCOUNT_PROVISIONING_RELAY_BATCH_SIZE:20}
+      # Must outlast one attempt (two calls, each connect + read timeout).
+      claim-timeout: ${ACCOUNT_PROVISIONING_RELAY_CLAIM_TIMEOUT:2m}
+      backoff: ${ACCOUNT_PROVISIONING_RELAY_BACKOFF:5s,30s,2m,10m,1h}
+      max-attempts: ${ACCOUNT_PROVISIONING_RELAY_MAX_ATTEMPTS:28}
+
+  # Durable resume upload to document-service (Phase B, F2): the
+  # application_resume_upload_outbox relay (V13). OFF by default; when on,
+  # startup fails unless APPLICATION_SERVICE_TOKEN_PRIVATE_KEY is configured and
+  # DOCUMENT_SERVICE_URL is an http(s) URL. Pending rows hold resume bytes until
+  # delivered or failed (then cleared); a row pending longer than
+  # max-pending-age is FAILED (EXPIRED). Same backoff as provisioning: ~1 day of
+  # retries for transient errors (scanner down, upload in progress, 5xx).
+  resume-upload:
+    connect-timeout: ${RESUME_UPLOAD_CONNECT_TIMEOUT:2s}
+    # Covers document-service's malware scan of up to 10 MB.
+    read-timeout: ${RESUME_UPLOAD_READ_TIMEOUT:60s}
+    relay:
+      enabled: ${RESUME_UPLOAD_RELAY_ENABLED:false}
+      interval: ${RESUME_UPLOAD_RELAY_INTERVAL:5s}
+      initial-delay: ${RESUME_UPLOAD_RELAY_INITIAL_DELAY:10s}
+      # Each row can carry 10 MB: keep batches small.
+      batch-size: ${RESUME_UPLOAD_RELAY_BATCH_SIZE:5}
+      # Must outlast one upload (connect + read timeout).
+      claim-timeout: ${RESUME_UPLOAD_RELAY_CLAIM_TIMEOUT:3m}
+      backoff: ${RESUME_UPLOAD_RELAY_BACKOFF:5s,30s,2m,10m,1h}
+      max-attempts: ${RESUME_UPLOAD_RELAY_MAX_ATTEMPTS:28}
+      max-pending-age: ${RESUME_UPLOAD_RELAY_MAX_PENDING_AGE:3d}
+      delivered-retention: ${RESUME_UPLOAD_RELAY_DELIVERED_RETENTION:30d}
+
+# Application Service's own RS256 service-token key (NOT auth-service's access
+# key). Empty -> the bundled DEV/TEST-ONLY keys/application_service_token_private_key.pem
+# with a startup warning. auth-service, candidate-service and job-service must hold the
+# public half as APPLICATION_SERVICE_TOKEN_PUBLIC_KEY.
+application-service:
+  service-token:
+    private-key: ${APPLICATION_SERVICE_TOKEN_PRIVATE_KEY:}
+    key-id: ${APPLICATION_SERVICE_TOKEN_KEY_ID:application-service-v1}
+    token-lifetime: ${APPLICATION_SERVICE_TOKEN_LIFETIME:60s}
+
+candidate-service:
+  base-url: ${CANDIDATE_SERVICE_URL:http://localhost:8083}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  connect-timeout: ${CANDIDATE_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${CANDIDATE_SERVICE_READ_TIMEOUT:5s}
+
+job-service:
+  base-url: ${JOB_SERVICE_URL:http://localhost:8082}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  connect-timeout: ${JOB_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${JOB_SERVICE_READ_TIMEOUT:5s}
+
+document-service:
+  base-url: ${DOCUMENT_SERVICE_URL:http://localhost:8085}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  # Longer read for document-service: it streams files up to 15MB.
+  connect-timeout: ${DOCUMENT_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${DOCUMENT_SERVICE_READ_TIMEOUT:30s}
+
+# Work queues resolve the caller's display name via GET /users/me.
+auth-service:
+  base-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+  # Connect / read timeouts (Spring durations). Read is per socket read, not the whole call.
+  connect-timeout: ${AUTH_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${AUTH_SERVICE_READ_TIMEOUT:5s}
+
+notification-service:
+  base-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8089}
+  connect-timeout: ${NOTIFICATION_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${NOTIFICATION_SERVICE_READ_TIMEOUT:5s}
+
+app:
+  frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+
+# Service registry (discovery-server). Off unless EUREKA_CLIENT_ENABLED=true (the
+# Docker stack sets it); natively and in tests the service runs exactly as before.
+# Registration is retried in the background, so the service starts and stays up
+# whether or not the registry is reachable.
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:false}
+    register-with-eureka: true
+    # Registers only; this service looks nothing up in the registry.
+    fetch-registry: false
+    # Never put credentials in this URL: the Eureka client logs its endpoint URL,
+    # user info included, whenever a request fails. EurekaRegistryClientConfig
+    # sends them as a Basic header instead.
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    # The name other containers reach this service by (the Compose service name),
+    # never the container ID or an address on a network a caller may not share.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: false
+    instance-id: ${spring.application.name}:${HOSTNAME:local}:${server.port}
+
+# discovery-server's client account (never its dashboard account). No defaults:
+# with eureka.client.enabled=true, startup fails unless both are set. In Docker the
+# password is the file config/eureka-registry.password (config tree).
+eureka-registry:
+  username: ${EUREKA_REGISTRY_USERNAME:}
+  password: ${EUREKA_REGISTRY_PASSWORD:}
+
+# This service's Docker health check gates the gateway's start, so a registry
+# outage or an OUT_OF_SERVICE override in the registry must not turn it DOWN.
+management:
+  health:
+    mail:
+      enabled: false
+    eureka:
+      enabled: false
+
+audit:
+  service-url: ${AUDIT_SERVICE_URL:http://localhost:8092}
+  internal-secret: ${AUDIT_INTERNAL_SECRET:}
+  client:
+    enabled: ${AUDIT_CLIENT_ENABLED:true}

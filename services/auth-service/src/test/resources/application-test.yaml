@@ -1,0 +1,11 @@
+auth:
+  # Tests use the DEV/TEST keypair (test classpath) and the development secret
+  # defaults, which Stage A1 only accepts in explicit development mode.
+  insecure-development-mode: true
+  rate-limit:
+    limit: 1000
+
+management:
+  health:
+    mail:
+      enabled: false

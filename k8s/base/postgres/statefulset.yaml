@@ -1,0 +1,200 @@
+# PostgreSQL server, configured like the Compose "postgres" service: the same
+# image (16-alpine, here pinned to the 16.15 release and index digest Compose
+# currently runs), superuser "postgres", max_connections=200, the same
+# initialisation script and password files, the same TCP health check.
+#
+# Secrets: only its own Secret "postgres-secrets" (created by
+# k8s/scripts/New-LocalSecrets.ps1; keys are the file names generate.sh places
+# for "postgres"), mounted read-only where the image and the init script expect
+# the files. Until that Secret exists the pod does not start.
+#
+# Pod Security "restricted": runs as the image's own "postgres" user (UID/GID
+# 70), no privilege escalation, no capabilities, RuntimeDefault seccomp, and a
+# read-only root filesystem; the only writable paths are the data volume and
+# two emptyDirs (socket directory and /tmp).
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  # One server owns the data volume; more replicas would not be a cluster, so
+  # this is not an environment setting.
+  replicas: 1
+  serviceName: postgres-headless
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/component: database
+    spec:
+      # PostgreSQL never calls the Kubernetes API.
+      automountServiceAccountToken: false
+      # No *_SERVICE_HOST / *_PORT variables for other Services (a Service named
+      # "postgres" would otherwise inject POSTGRES_PORT=tcp://...).
+      enableServiceLinks: false
+      # Shutdown: the image's STOPSIGNAL is SIGINT, which the container runtime
+      # (containerd's CRI) sends instead of SIGTERM. SIGINT is PostgreSQL's
+      # "fast" shutdown: roll back open transactions, write a shutdown
+      # checkpoint, exit. SIGTERM would be the "smart" one, waiting for every
+      # client to disconnect until the grace period ends in SIGKILL. 60 s
+      # leaves time for a large checkpoint.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          # Tag for readers, digest for the runtime: the multi-arch index of
+          # docker.io/library/postgres:16.15-alpine, verified against the
+          # registry and identical to the local postgres:16-alpine Compose uses.
+          image: postgres:16.15-alpine@sha256:721873c34ceb9f8d8fc265984940dc982404c105f19ad51be9fdc5970a6080ea
+          imagePullPolicy: IfNotPresent
+          # The image's entrypoint stays; these are its arguments (Compose "command").
+          # 8 Java services x 10 pooled connections exceed the default 100.
+          args:
+            - postgres
+            - -c
+            - max_connections=200
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/talent-hiring/postgres_password
+            # A subdirectory of the volume, so initdb creates it itself with
+            # the owner and mode (0700) PostgreSQL requires, whatever the
+            # provisioner's mount point looks like.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # Over TCP, as in Compose: during first-time initialisation the server
+          # listens on the Unix socket only, so the pod is not ready until all
+          # databases exist. pg_isready does not log in.
+          startupProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - postgres
+            periodSeconds: 5
+            timeoutSeconds: 3
+            # Up to 5 minutes for initialisation or crash recovery.
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - postgres
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - postgres
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: postgres-secrets
+              mountPath: /run/secrets/talent-hiring
+              readOnly: true
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-k8s-data
+        # Exactly the eleven files the image and the init script read; a missing
+        # key stops the pod from starting rather than initialising without it.
+        - name: postgres-secrets
+          secret:
+            secretName: postgres-secrets
+            # 0440: root:70 (fsGroup), readable by the postgres user only.
+            defaultMode: 288
+            items:
+              - key: postgres_password
+                path: postgres_password
+              - key: auth_db_password
+                path: auth_db_password
+              - key: job_db_password
+                path: job_db_password
+              - key: candidate_db_password
+                path: candidate_db_password
+              - key: application_db_password
+                path: application_db_password
+              - key: document_db_password
+                path: document_db_password
+              - key: interview_db_password
+                path: interview_db_password
+              - key: offer_db_password
+                path: offer_db_password
+              - key: notification_db_password
+                path: notification_db_password
+              - key: audit_db_password
+                path: audit_db_password
+              - key: legacy_db_password
+                path: legacy_db_password
+        - name: initdb
+          configMap:
+            name: postgres-initdb
+            # 0555: executable, so the entrypoint runs the script in its own
+            # bash (as in Compose) instead of sourcing it.
+            defaultMode: 365
+        # Unix socket and lock file.
+        - name: run
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

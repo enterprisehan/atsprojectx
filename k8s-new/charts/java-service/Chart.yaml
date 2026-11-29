@@ -1,0 +1,7 @@
+apiVersion: v2
+name: java-service
+description: Shared Helm chart for Talent Hiring Java Spring Boot microservices
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+

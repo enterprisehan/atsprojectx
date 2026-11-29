@@ -1,0 +1,12 @@
+{
+  "tenantId": null,
+  "key": "INFRA_TEST_TEMPLATE",
+  "version": 1,
+  "locale": "en",
+  "active": true,
+  "defaultVersion": true,
+  "variables": ["name", "reference"],
+  "subject": "SECRET_SOURCE_MARKER ${T(java.lang.Runtime).getRuntime()}",
+  "textBody": "Hi {{name}},\nyour reference is {{reference}}.",
+  "htmlBody": "<p>Hi <strong>{{name}}</strong>, your reference is <span title=\"{{reference}}\">{{reference}}</span>.</p>"
+}

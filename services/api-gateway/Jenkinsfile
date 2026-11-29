@@ -1,0 +1,120 @@
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: jenkins
+  containers:
+    - name: jnlp
+      image: 192.168.1.7:5000/jenkins/custom-agent:latest
+      securityContext:
+        privileged: true
+      resources:
+        requests:
+          cpu: "500m"
+          memory: "1Gi"
+        limits:
+          cpu: "2000m"
+          memory: "3Gi"
+'''
+    }
+  }
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '10'))
+  }
+
+  parameters {
+    booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip Maven unit/integration tests')
+    booleanParam(name: 'DEPLOY', defaultValue: true, description: 'Deploy Helm chart after image push')
+    string(name: 'NAMESPACE', defaultValue: 'projectx', description: 'Target Kubernetes namespace')
+    string(name: 'JRE_IMAGE', defaultValue: '192.168.1.7:5000/eclipse-temurin:21-jre-alpine', description: 'Runtime JRE base image')
+  }
+
+  environment {
+    SERVICE_NAME = 'api-gateway'
+    REGISTRY     = '192.168.1.7:5000'
+    IMAGE_TAG    = "${BUILD_NUMBER}"
+    CHART_PATH   = 'k8s-new/charts/java-service'
+    VALUES_FILE  = "k8s-new/charts/java-service/values-api-gateway.yaml"
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Maven Build & Test') {
+      steps {
+        dir("services/${SERVICE_NAME}") {
+          sh '''
+            chmod +x mvnw
+            if [ "${SKIP_TESTS}" = "true" ]; then
+              ./mvnw -B -ntp -Dmaven.test.skip=true package
+            else
+              ./mvnw -B -ntp clean verify
+            fi
+          '''
+        }
+      }
+      post {
+        always {
+          junit allowEmptyResults: true, testResults: "services/${SERVICE_NAME}/target/surefire-reports/*.xml"
+        }
+      }
+    }
+
+    stage('Docker Package (JRE) & Push') {
+      steps {
+        sh '''
+          DOCKER_BUILDKIT=1 docker build \
+            --build-arg JRE_IMAGE=${JRE_IMAGE} \
+            --build-context frontend-src=frontend \
+            -t ${REGISTRY}/${SERVICE_NAME}:${IMAGE_TAG} \
+            -t ${REGISTRY}/${SERVICE_NAME}:latest \
+            services/${SERVICE_NAME}
+
+          docker push ${REGISTRY}/${SERVICE_NAME}:${IMAGE_TAG}
+          docker push ${REGISTRY}/${SERVICE_NAME}:latest
+        '''
+      }
+    }
+
+    stage('Helm Lint & Deploy') {
+      when {
+        expression { return params.DEPLOY }
+      }
+      steps {
+        // Production gate can be added here later, e.g.:
+        // input message: "Deploy ${SERVICE_NAME}:${IMAGE_TAG} to ${params.NAMESPACE}?"
+        sh '''
+          helm lint ${CHART_PATH} -f ${VALUES_FILE}
+
+          helm upgrade --install ${SERVICE_NAME} ${CHART_PATH} \
+            --namespace ${NAMESPACE} \
+            --create-namespace \
+            -f ${VALUES_FILE} \
+            --set image.repository=${REGISTRY}/${SERVICE_NAME} \
+            --set image.tag=${IMAGE_TAG} \
+            --wait \
+            --timeout 5m
+        '''
+      }
+    }
+  }
+
+  post {
+    success {
+      echo "${SERVICE_NAME} built, pushed, and deployed: ${REGISTRY}/${SERVICE_NAME}:${IMAGE_TAG} -> ${params.NAMESPACE}"
+    }
+    failure {
+      echo "${SERVICE_NAME} pipeline failed at build #${BUILD_NUMBER}"
+    }
+  }
+}

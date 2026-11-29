@@ -1,0 +1,158 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: projectx
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: projectx
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  strategy:
+    # Postgres with a single ReadWriteOnce PVC must use Recreate to avoid two
+    # pods trying to mount the same volume simultaneously.
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: projectx
+    spec:
+      serviceAccountName: postgres-secret-generator
+      terminationGracePeriodSeconds: 60
+
+      # Wait for the secret-generator Job to have created "postgres-credentials"
+      # before this pod starts (mirrors compose depends_on: dev-secrets).
+      initContainers:
+        - name: wait-for-secret
+          image: 192.168.1.7:5000/kubectl:v1
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              echo "Waiting for Secret 'postgres-credentials' to exist..."
+              until kubectl get secret postgres-credentials -n projectx > /dev/null 2>&1; do
+                echo "  secret not ready yet – retrying in 3s..."
+                sleep 3
+              done
+              echo "Secret found. Starting Postgres."
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "100m"
+              memory: "64Mi"
+
+      containers:
+        - name: postgres
+          image: 192.168.1.7:5000/postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+
+          # Mirrors compose: args (CMD) so docker-entrypoint.sh still runs first,
+          # initializes PGDATA, and drops privileges from root to the postgres user.
+          args:
+            - postgres
+            - -c
+            - max_connections=200
+
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_USER
+
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: POSTGRES_DB
+
+            # Mirrors compose: POSTGRES_PASSWORD_FILE pointing at a mounted secret file.
+            # Postgres reads the password from the file rather than an env var.
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/postgres/postgres_password
+
+            # Ensure postgres data directory has correct ownership
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+
+            # Mount the auto-generated Secret as a file at the same path
+            # used by docker-compose (POSTGRES_PASSWORD_FILE).
+            - name: postgres-credentials
+              mountPath: /run/secrets/postgres
+              readOnly: true
+
+          # Mirrors the healthcheck in compose.yaml
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - postgres
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 20
+
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -h
+                - 127.0.0.1
+                - -p
+                - "5432"
+                - -U
+                - postgres
+                - -d
+                - postgres
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+      volumes:
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: postgres-data-pvc
+
+        # Secret volume: exposes postgres_password as a file at
+        # /run/secrets/postgres/postgres_password  (read-only, mode 0400).
+        - name: postgres-credentials
+          secret:
+            secretName: postgres-credentials
+            defaultMode: 0400
+            items:
+              - key: postgres_password
+                path: postgres_password

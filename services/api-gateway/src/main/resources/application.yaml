@@ -1,0 +1,159 @@
+spring:
+  application:
+    name: api-gateway
+  servlet:
+    multipart:
+      max-file-size: ${GATEWAY_MAX_FILE_SIZE:15MB}
+      max-request-size: ${GATEWAY_MAX_REQUEST_SIZE:25MB}
+  # Proxy client timeouts, one global value each (no per-route timeouts in the
+  # Web MVC gateway). Connect failure → 502; no response in time → 504.
+  http:
+    clients:
+      connect-timeout: ${GATEWAY_CONNECT_TIMEOUT:2s}
+      read-timeout: ${GATEWAY_READ_TIMEOUT:120s}
+      # The JDK client, named explicitly (UpstreamHttpClientConfiguration builds
+      # it). Spring Cloud Gateway lets the JDK client send the browser's Host
+      # header (jdk.httpclient.allowRestrictedHeaders=host) only when the factory
+      # is "jdk", or unset with no other client on the classpath; the Eureka
+      # client brings Apache httpclient5, so unset would drop Host.
+      imperative:
+        factory: jdk
+  # The registry's state never changes the gateway's health (see management below):
+  # with the static routes the gateway serves every request without it.
+  cloud:
+    discovery:
+      client:
+        health-indicator:
+          enabled: false
+        composite-indicator:
+          enabled: false
+    # No load-balancer cache: the discovery client already answers from the Eureka
+    # client's in-memory registry, so a cache (default TTL 35 s) would only add
+    # staleness; see the Eureka section below (DiscoveryLoadBalancerConfiguration).
+    loadbalancer:
+      cache:
+        enabled: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  # The gateway is the edge: its TCP peer is the client, and client-sent
+  # X-Forwarded-* headers are never believed (ClientAddressForwardingFilter).
+  # Pinned because Spring Boot otherwise turns on Tomcat's RemoteIpValve when it
+  # detects Kubernetes, which trusts X-Forwarded-For from any private address.
+  forward-headers-strategy: none
+  tomcat:
+    max-http-form-post-size: ${GATEWAY_MAX_POST_SIZE:25MB}
+    max-swallow-size: ${GATEWAY_MAX_SWALLOW_SIZE:25MB}
+
+# Every log line of a request carries its correlation ID (CorrelationIdFilter),
+# the same value the client receives in X-Correlation-Id.
+logging:
+  pattern:
+    correlation: "[${spring.application.name:},%X{correlationId:-}] "
+
+# Health only, on a separate port that is never routed publicly. Nothing under
+# /actuator exists on the gateway port.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8091}
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    eureka:
+      enabled: false
+
+# Upstream service base URLs. Same variable names the services already use for
+# each other. Notification Service is internal-only and has no entry.
+gateway:
+  services:
+    auth: ${AUTH_SERVICE_URL:http://localhost:8081}
+    job: ${JOB_SERVICE_URL:http://localhost:8082}
+    candidate: ${CANDIDATE_SERVICE_URL:http://localhost:8083}
+    application: ${APPLICATION_SERVICE_URL:http://localhost:8084}
+    document: ${DOCUMENT_SERVICE_URL:http://localhost:8085}
+    interview: ${INTERVIEW_SERVICE_URL:http://localhost:8086}
+    offer: ${OFFER_SERVICE_URL:http://localhost:8087}
+    ai: ${AI_SERVICE_URL:http://localhost:8088}
+    audit: ${AUDIT_SERVICE_URL:http://localhost:8092}
+    # Legacy Python backend, only for its public careers and rate-card-response APIs.
+    legacy: ${LEGACY_API_URL:http://localhost:8000}
+  # Discovery-based routing (Eureka). Off (the default): every route uses the
+  # static URLs above, as before. On: each Java route resolves an instance of
+  # its service from the registry per request, and may use ONLY an instance
+  # whose host and port are listed under its "instances" (the Compose name and
+  # port); every other registry entry is ignored, the registry is not trusted.
+  # No admitted instance -> the route's JSON 502 UPSTREAM_UNAVAILABLE. Legacy and
+  # ai have no entry: neither registers with Eureka, so they always keep
+  # gateway.services.legacy and gateway.services.ai. With discovery on, every
+  # route below must be present and valid, or startup fails (DiscoveryModeGuard).
+  # Override one with e.g. GATEWAY_DISCOVERY_ROUTES_CANDIDATE_INSTANCES.
+  discovery:
+    enabled: ${GATEWAY_DISCOVERY_ENABLED:false}
+    routes:
+      auth:
+        service-id: auth-service
+        instances: auth-service:8081
+      job:
+        service-id: job-service
+        instances: job-service:8082
+      candidate:
+        service-id: candidate-service
+        instances: candidate-service:8083
+      application:
+        service-id: application-service
+        instances: application-service:8084
+      document:
+        service-id: document-service
+        instances: document-service:8085
+      interview:
+        service-id: interview-service
+        instances: interview-service:8086
+      offer:
+        service-id: offer-service
+        instances: offer-service:8087
+      audit:
+        service-id: audit-service
+        instances: audit-service:8092
+
+# Eureka client: off by default (native runs, tests). On (exactly "true"), it
+# only reads the registry with the gateway's read-only account; it never
+# registers itself, and with gateway.discovery.enabled=false it changes no route
+# (DiscoveryModeGuard enforces all of this). Never put credentials in the zone
+# URL: the Eureka client logs its endpoint URL, user info included, whenever a
+# request fails; DiscoveryModeGuard rejects that form.
+#
+# How stale a discovered instance list can be: the registry is fetched every
+# registry-fetch-interval-seconds (10 s; Spring Cloud's default is 30 s) and the
+# load balancer has NO cache of its own (spring.cloud.loadbalancer.cache.enabled
+# above): it reads the Eureka client's in-memory copy on every request. So a new
+# or returning instance is used within ~10 s of the registry listing it. A dead
+# instance stays listed until discovery-server evicts it (lease 90 s, plus its
+# own response cache) or the service deregisters on shutdown; until then requests
+# to it fail fast: connection refused -> 502, no connection within the 2 s
+# connect timeout -> 502, no response within the read timeout -> 504. Requests
+# are not retried on another instance (no retry for non-idempotent methods).
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:false}
+    register-with-eureka: false
+    fetch-registry: true
+    registry-fetch-interval-seconds: 10
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+
+# discovery-server's registry-reader account (never the client or dashboard
+# account). No defaults: with eureka.client.enabled=true, startup fails unless
+# both are set. In Docker the password is the file config/eureka-registry.password
+# (config tree), as for the services.
+eureka-registry:
+  username: ${EUREKA_REGISTRY_USERNAME:}
+  password: ${EUREKA_REGISTRY_PASSWORD:}
+
+# Optional: serve the built frontend (frontend/dist) from the gateway, so the app
+# needs no separate web server. Set GATEWAY_FRONTEND_LOCATION, e.g.
+# file:/app/frontend/ ; unset, the gateway serves no static files.

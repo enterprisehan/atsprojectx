@@ -1,0 +1,22 @@
+image:
+  repository: 192.168.1.7:5000/interview-service
+
+service:
+  port: 8086
+
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  INTERVIEW_DB_URL: "jdbc:postgresql://postgres:5432/interview_db?options=-c%20TimeZone=Asia%2FKolkata"
+  AUTH_JWT_PUBLIC_KEY: "/run/secrets/talent-hiring/auth_jwt_public_key.pem"
+  INTERVIEW_SERVICE_JWT_PRIVATE_KEY: "/run/secrets/talent-hiring/interview_service_private_key.pem"
+  APPLICATION_SERVICE_URL: "http://application-service:8084"
+  AUTH_SERVICE_URL: "http://auth-service:8081"
+  CANDIDATE_SERVICE_URL: "http://candidate-service:8083"
+  JOB_SERVICE_URL: "http://job-service:8082"
+  AUDIT_SERVICE_URL: "http://audit-service:8092"
+  EUREKA_CLIENT_ENABLED: "true"
+  EUREKA_DEFAULT_ZONE: "http://discovery-server:8761/eureka/"
+  EUREKA_INSTANCE_HOSTNAME: "interview-service"
+  EUREKA_REGISTRY_USERNAME: "registry-client"
+

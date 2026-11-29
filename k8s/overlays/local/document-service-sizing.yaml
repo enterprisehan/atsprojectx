@@ -1,0 +1,28 @@
+# document-service sizes for a developer machine (Docker Desktop Kubernetes).
+# Limit is aligned with Compose JAVA_SERVICE_MEMORY_LIMIT (768m).
+# Storage claim size is 5Gi, aligned with local persistence requirements.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: document-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: document-service
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: document-storage-pvc
+spec:
+  resources:
+    requests:
+      storage: 5Gi

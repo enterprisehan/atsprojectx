@@ -1,0 +1,161 @@
+spring:
+  application:
+    name: notification-service
+
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/notification_db?options=-c%20TimeZone=Asia%2FKolkata}
+    username: ${NOTIFICATION_DB_USERNAME:notification_user}
+    password: ${NOTIFICATION_DB_PASSWORD:notification_password}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # Intake rejects unknown JSON properties — in particular a client-supplied
+  # tenantId, which must only ever come from the verified service token.
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+  # The registry's state never changes this service's health (see management below).
+  cloud:
+    discovery:
+      client:
+        health-indicator:
+          enabled: false
+        composite-indicator:
+          enabled: false
+
+notification:
+  # Delivery channel provider: "logging" (default; writes a log line, sends
+  # nothing) or "smtp". Anything else — or smtp with invalid settings below —
+  # fails startup; there is no silent fallback.
+  provider: ${NOTIFICATION_PROVIDER:logging}
+
+  # Notification templates (classpath:notification-templates/**/*.json; none
+  # ship yet). Locale fallback ends at this default.
+  templates:
+    default-locale: ${NOTIFICATION_TEMPLATES_DEFAULT_LOCALE:en}
+
+  # Secure links (Step 10A contract). A resolved Offer review link must be
+  # https://{one of these hosts}{path}?token={JWT}. No host is approved by
+  # default, so every resolved link is refused until one is configured.
+  secure-links:
+    offer-review:
+      allowed-hosts: ${NOTIFICATION_OFFER_REVIEW_ALLOWED_HOSTS:}
+      path: ${NOTIFICATION_OFFER_REVIEW_PATH:/offers/review}
+    # Candidate Lifecycle Step 3. A resolved activation link must be
+    # https://{one of these hosts}{path}?token={activation token}; no host is
+    # approved by default, so every activation link is refused until the
+    # candidate-facing frontend host is configured.
+    candidate-activation:
+      allowed-hosts: ${NOTIFICATION_CANDIDATE_ACTIVATION_ALLOWED_HOSTS:}
+      path: ${NOTIFICATION_CANDIDATE_ACTIVATION_PATH:/candidate/activate}
+      # LOCAL DEVELOPMENT ONLY. true also accepts http:// activation links for a
+      # loopback host (localhost / 127.0.0.1) that is listed in allowed-hosts,
+      # e.g. http://localhost:5173. Every other host stays https-only.
+      allow-local-http: ${NOTIFICATION_CANDIDATE_ACTIVATION_ALLOW_LOCAL_HTTP:false}
+
+  # Delivery of QUEUED notifications (render + secure-link resolution +
+  # provider), with bounded retry. A retryable failure (SMTP/network trouble,
+  # Auth unreachable/5xx) re-queues the notification after the backoff for that
+  # attempt — 5s, 30s, 2m, 10m, then hourly, the producers' relay schedule —
+  # and it is FAILED once max-attempts attempts have been made (~1 day).
+  # Permanent failures (invalid template/payload, a link Auth says is no longer
+  # available, rejected recipient) fail at once.
+  # claim-timeout: a PROCESSING notification whose dispatcher died is claimable
+  # again after this long. Must exceed one attempt (Auth connect + read plus
+  # SMTP connection + timeout + write); startup refuses anything shorter.
+  dispatch:
+    claim-timeout: ${NOTIFICATION_DISPATCH_CLAIM_TIMEOUT:5m}
+    max-attempts: ${NOTIFICATION_DISPATCH_MAX_ATTEMPTS:28}
+    backoff: ${NOTIFICATION_DISPATCH_BACKOFF:5s,30s,2m,10m,1h}
+    # Background dispatching. Off by default: until enabled, notifications are
+    # only dispatched explicitly.
+    scheduler:
+      enabled: ${NOTIFICATION_DISPATCH_ENABLED:false}
+      interval: ${NOTIFICATION_DISPATCH_INTERVAL:5s}
+      batch-size: ${NOTIFICATION_DISPATCH_BATCH_SIZE:20}
+
+  # Used only when provider=smtp. No host, from address or credentials are
+  # defaulted; AUTH and STARTTLS default ON (a local relay without them must
+  # set NOTIFICATION_SMTP_AUTH=false / NOTIFICATION_SMTP_STARTTLS=false).
+  # Credentials come only from the environment and are never logged.
+  smtp:
+    host: ${NOTIFICATION_SMTP_HOST:}
+    port: ${NOTIFICATION_SMTP_PORT:587}
+    username: ${NOTIFICATION_SMTP_USERNAME:}
+    password: ${NOTIFICATION_SMTP_PASSWORD:}
+    auth: ${NOTIFICATION_SMTP_AUTH:true}
+    starttls: ${NOTIFICATION_SMTP_STARTTLS:true}
+    from: ${NOTIFICATION_SMTP_FROM:}
+    connection-timeout: ${NOTIFICATION_SMTP_CONNECTION_TIMEOUT:5s}
+    timeout: ${NOTIFICATION_SMTP_TIMEOUT:10s}
+    write-timeout: ${NOTIFICATION_SMTP_WRITE_TIMEOUT:10s}
+
+# Auth Service (Candidate Lifecycle Step 3).
+auth-service:
+  # Verifies the service tokens Auth presents when it queues CANDIDATE_ACTIVATION
+  # (Auth's dedicated service-token key, not its access-token key). Inline PEM
+  # or file path. Empty -> every auth-service token is rejected.
+  service-token:
+    public-key: ${AUTH_SERVICE_TOKEN_PUBLIC_KEY:}
+  # Where activation links are resolved at delivery time. Empty -> every
+  # activation link fails closed.
+  base-url: ${AUTH_SERVICE_URL:}
+  connect-timeout: ${AUTH_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${AUTH_SERVICE_READ_TIMEOUT:5s}
+
+# Notification Service's OWN RS256 service-token key, used only to call Auth's
+# activation-link resolver. Nothing is bundled; Auth's
+# NOTIFICATION_SERVICE_JWT_PUBLIC_KEY must hold its public half.
+notification-service:
+  service-token:
+    private-key: ${NOTIFICATION_SERVICE_TOKEN_PRIVATE_KEY:}
+
+server:
+  # 8081 auth, 8082 job, 8083 candidate, 8084 application, 8085 document, 8086 interview, 8087 offer.
+  port: ${SERVER_PORT:8089}
+
+# Service registry (discovery-server). Off unless EUREKA_CLIENT_ENABLED=true (the
+# Docker stack sets it); natively and in tests the service runs exactly as before.
+# Registration is retried in the background, so the service starts and stays up
+# whether or not the registry is reachable. Registration only: the auth-service
+# resolver above keeps calling its configured base URL; nothing is looked up.
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:false}
+    register-with-eureka: true
+    # Registers only; this service looks nothing up in the registry.
+    fetch-registry: false
+    # Never put credentials in this URL: the Eureka client logs its endpoint URL,
+    # user info included, whenever a request fails. EurekaRegistryClientConfig
+    # sends them as a Basic header instead.
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    # The name other containers reach this service by (the Compose service name),
+    # never the container ID. Eureka also reports an ipAddr; it is informational.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: false
+    instance-id: ${spring.application.name}:${HOSTNAME:local}:${server.port}
+
+# discovery-server's client account (never its dashboard account). No defaults:
+# with eureka.client.enabled=true, startup fails unless both are set. In Docker the
+# password is the file config/eureka-registry.password (config tree).
+eureka-registry:
+  username: ${EUREKA_REGISTRY_USERNAME:}
+  password: ${EUREKA_REGISTRY_PASSWORD:}
+
+# This service's Docker health check is its readiness signal, so a registry
+# outage or an OUT_OF_SERVICE override in the registry must not turn it DOWN.
+management:
+  health:
+    eureka:
+      enabled: false

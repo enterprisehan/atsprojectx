@@ -1,0 +1,10 @@
+{
+  "key": "INFRA_TEST_TEMPLATE",
+  "version": 1,
+  "locale": "en-IN",
+  "active": true,
+  "defaultVersion": true,
+  "variables": ["name", "reference"],
+  "subject": "Namaste {{name}}",
+  "textBody": "en-IN {{name}} {{reference}}"
+}

@@ -1,0 +1,215 @@
+spring:
+  application:
+    name: auth-service
+
+  datasource:
+    url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/auth_db?options=-c%20TimeZone=Asia%2FKolkata}
+    username: ${AUTH_DB_USERNAME:auth_user}
+    password: ${AUTH_DB_PASSWORD:auth_password}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:5}
+      minimum-idle: ${HIKARI_MIN_IDLE:1}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  # The registry's state never changes this service's health (see management below).
+  cloud:
+    discovery:
+      client:
+        health-indicator:
+          enabled: false
+        composite-indicator:
+          enabled: false
+
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+server:
+  port: 8081
+  # TrustedProxies is the only reader of X-Forwarded-For / X-Real-IP. Pinned
+  # because Spring Boot otherwise turns on Tomcat's RemoteIpValve when it detects
+  # Kubernetes, which rewrites the remote address from any private-range peer's
+  # headers before TrustedProxies sees the request.
+  forward-headers-strategy: none
+
+# Notification Service (candidate activation emails). No default host: the
+# relay stays idle until NOTIFICATION_SERVICE_URL is set.
+notification-service:
+  base-url: ${NOTIFICATION_SERVICE_URL:}
+  connect-timeout: ${NOTIFICATION_SERVICE_CONNECT_TIMEOUT:2s}
+  read-timeout: ${NOTIFICATION_SERVICE_READ_TIMEOUT:5s}
+  # Notification Service's RS256 public key: verifies the service token it
+  # presents to /internal/v1/candidate-activation-links/resolve. Inline PEM or
+  # file path. Empty -> that boundary is CLOSED (every call 401).
+  jwt:
+    public-key: ${NOTIFICATION_SERVICE_JWT_PUBLIC_KEY:}
+
+# Application Service's RS256 service-token public key (Candidate Lifecycle
+# Step 4): verifies its token on POST /internal/v1/candidate-accounts/provision.
+# Inline PEM or file path. Empty -> that endpoint rejects every call.
+application-service:
+  service-token:
+    public-key: ${APPLICATION_SERVICE_TOKEN_PUBLIC_KEY:}
+
+auth:
+  # Stage A1: fail closed. Bundled/committed DEV keys, the local-development-...
+  # secret defaults and AUTH_COOKIE_SECURE=false are accepted ONLY when this is
+  # exactly true. It is never inferred from profile names, and it cannot be
+  # combined with a prod/production profile (startup fails). Never set it in a
+  # shared, staging or production environment.
+  insecure-development-mode: ${AUTH_INSECURE_DEVELOPMENT_MODE:false}
+
+  frontend-base-url: ${AUTH_FRONTEND_BASE_URL:http://localhost:5173}
+
+  cors:
+    allowed-origins: ${AUTH_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+  cookie:
+    # `secure` is deliberately NOT set here. CookieService treats "unset" as a
+    # real state (Secure, unless auth.insecure-development-mode is true;
+    # AUTH_COOKIE_SECURE=false is refused outside development mode) — binding
+    # a blank string here would break that null-sentinel and fail Boolean
+    # conversion at startup. To override explicitly for an environment, set the
+    # AUTH_COOKIE_SECURE=true|false env var; Spring Boot relaxed-binds it to
+    # this same auth.cookie.secure property without needing a line here.
+    same-site: ${AUTH_COOKIE_SAME_SITE:Lax}
+
+  jwt:
+    # Required (inline PEM or file path). Not configured -> startup fails, unless
+    # AUTH_INSECURE_DEVELOPMENT_MODE=true and the DEV keypair is on the classpath
+    # (tests only: pom.xml keeps keys/ out of the jar). The public key may be
+    # omitted: it is then derived from the private key. See keys/README.md.
+    private-key: ${AUTH_JWT_PRIVATE_KEY:}
+    public-key: ${AUTH_JWT_PUBLIC_KEY:}
+    # Rotation window: comma-separated public keys (inline PEM or file paths) of
+    # retired signing keys whose tokens must still verify. Empty outside a rotation.
+    previous-public-keys: ${AUTH_JWT_PREVIOUS_PUBLIC_KEYS:}
+    access-token-expiration-minutes: ${AUTH_JWT_ACCESS_TOKEN_EXPIRATION_MINUTES:60}
+    verification-token-expiration-minutes: ${AUTH_JWT_VERIFICATION_TOKEN_EXPIRATION_MINUTES:1440}
+
+  candidate:
+    activation-token-expiry-hours: ${AUTH_CANDIDATE_ACTIVATION_TOKEN_EXPIRY_HOURS:48}
+    # HMAC secret that makes an activation token reproducible from its stored
+    # seed, so Notification Service can obtain the link at delivery time
+    # (ActivationTokenDeriver). At least 32 bytes. Same convention as
+    # offer-service's OFFER_PUBLIC_TOKEN_SECRET: a dev-only placeholder that
+    # MUST be overridden in any real environment. Rotating it invalidates
+    # every unsent activation link (they fail closed).
+    activation-link-secret: ${AUTH_CANDIDATE_ACTIVATION_LINK_SECRET:local-development-candidate-activation-link-secret-change-me}
+
+  # Auth Service's own RS256 service-token key (NOT the access-token key
+  # above). Required; empty -> startup fails unless AUTH_INSECURE_DEVELOPMENT_MODE=true
+  # (then the DEV/TEST-ONLY keys/auth_service_token_private_key.pem, tests only).
+  # Notification Service's AUTH_SERVICE_TOKEN_PUBLIC_KEY must hold its public half.
+  service-token:
+    private-key: ${AUTH_SERVICE_TOKEN_PRIVATE_KEY:}
+    key-id: ${AUTH_SERVICE_TOKEN_KEY_ID:auth-service-v1}
+    token-lifetime: ${AUTH_SERVICE_TOKEN_LIFETIME:60s}
+
+  # Candidate activation notification relay: delivers candidate_activation_outbox
+  # rows to Notification Service's POST /internal/v1/notifications. Same bounded
+  # backoff as offer-service's relays (5s, 30s, 2m, 10m, then hourly; ~1 day).
+  # Idle while notification-service.base-url is empty: rows stay PENDING.
+  notification-outbox:
+    relay:
+      enabled: ${AUTH_NOTIFICATION_RELAY_ENABLED:true}
+      interval: ${AUTH_NOTIFICATION_RELAY_INTERVAL:5s}
+      initial-delay: ${AUTH_NOTIFICATION_RELAY_INITIAL_DELAY:10s}
+      batch-size: ${AUTH_NOTIFICATION_RELAY_BATCH_SIZE:20}
+      claim-timeout: ${AUTH_NOTIFICATION_RELAY_CLAIM_TIMEOUT:2m}
+      backoff: ${AUTH_NOTIFICATION_RELAY_BACKOFF:5s,30s,2m,10m,1h}
+      max-attempts: ${AUTH_NOTIFICATION_RELAY_MAX_ATTEMPTS:28}
+
+  refresh-token:
+    # Intentionally 30, not the JwtService/RefreshTokenService code default of 7 —
+    # a deliberate, longer-lived session policy for this deployment, not a landmine.
+    # Change here (not in code) if that policy changes.
+    expiration-days: ${AUTH_REFRESH_TOKEN_EXPIRATION_DAYS:30}
+
+  # POST /api/v1/auth/signup-onetime (unauthenticated bootstrap of a tenant's
+  # first MANAGEMENT account). Under a production profile it is refused unless
+  # this is true; set it only for the initial bootstrap, then remove it.
+  one-time-signup:
+    enabled: ${AUTH_ONE_TIME_SIGNUP_ENABLED:false}
+  rate-limit:
+    limit: ${AUTH_RATE_LIMIT:8}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+    # Hard cap on the client/path buckets held in memory. When it is reached and
+    # no bucket's window has passed, new clients get the same 429 as a limited
+    # one. Validated at startup (RateLimitFilter): limit 1-10000, window-seconds
+    # 1-86400, max-buckets 1-1000000; a value outside its range stops the service.
+    max-buckets: ${AUTH_RATE_LIMIT_MAX_BUCKETS:50000}
+    # Peers whose X-Forwarded-For / X-Real-IP is believed (rate limiting and the
+    # session IP recorded at login): comma-separated IPv4/IPv6 addresses or CIDR
+    # ranges, e.g. 10.213.80.10 (Compose gateway) or 10.244.0.0/16. Validated at
+    # startup (TrustedProxies); an invalid entry or a /0 range stops the service.
+    trusted-proxies: ${AUTH_RATE_LIMIT_TRUSTED_PROXIES:127.0.0.1,0:0:0:0:0:0:0:1}
+
+  mail:
+    suppress-send: true
+    sender: ${MAIL_FROM:no-reply@handigital.com}
+
+# Service registry (discovery-server). Off unless EUREKA_CLIENT_ENABLED=true (the
+# Docker stack sets it); natively and in tests the service runs exactly as before.
+# Registration is retried in the background, so the service starts and stays up
+# whether or not the registry is reachable. Registration only: the outbound client
+# above keeps calling its configured base URL; nothing is looked up.
+eureka:
+  client:
+    enabled: ${EUREKA_CLIENT_ENABLED:false}
+    register-with-eureka: true
+    # Registers only; this service looks nothing up in the registry.
+    fetch-registry: false
+    # Never put credentials in this URL: the Eureka client logs its endpoint URL,
+    # user info included, whenever a request fails. EurekaRegistryClientConfig
+    # sends them as a Basic header instead.
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    # The name other containers reach this service by (the Compose service name),
+    # never the container ID. Eureka also reports an ipAddr; it is informational.
+    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: false
+    instance-id: ${spring.application.name}:${HOSTNAME:local}:${server.port}
+
+# discovery-server's client account (never its dashboard account). No defaults:
+# with eureka.client.enabled=true, startup fails unless both are set. In Docker the
+# password is the file config/eureka-registry.password (config tree).
+eureka-registry:
+  username: ${EUREKA_REGISTRY_USERNAME:}
+  password: ${EUREKA_REGISTRY_PASSWORD:}
+
+# This service's Docker health check gates the gateway's start, so a registry
+# outage or an OUT_OF_SERVICE override in the registry must not turn it DOWN.
+management:
+  # /actuator/health/liveness and /readiness, public in SecurityConfig like /actuator/health.
+  endpoint:
+    health:
+      probes:
+        enabled: ${MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED:true}
+  health:
+    eureka:
+      enabled: false
+
+audit:
+  service-url: ${AUDIT_SERVICE_URL:http://localhost:8092}
+  internal-secret: ${AUDIT_INTERNAL_SECRET:}
+  client:
+    enabled: ${AUDIT_CLIENT_ENABLED:true}

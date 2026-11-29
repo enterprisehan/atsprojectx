@@ -1,0 +1,62 @@
+# Default values for java-service.
+# Override per service using values-<service-name>.yaml.
+
+replicaCount: 1
+
+image:
+  repository: 192.168.1.7:5000/java-service  # Overridden by values-<service>.yaml and --set image.tag
+  tag: latest
+  pullPolicy: IfNotPresent
+
+nameOverride: ""
+fullnameOverride: ""
+
+service:
+  type: ClusterIP
+  port: 8080                              # Primary HTTP port exposed by the service
+
+# Optional separate management port (used by api-gateway: 8091)
+managementPort: null
+
+# Environment variables injected into the container
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+
+# Optional Kubernetes Secret mounted as configtree/PEM files at /run/secrets/talent-hiring
+secretVolume:
+  enabled: false
+  secretName: ""                          # e.g. auth-service-secrets
+  mountPath: /run/secrets/talent-hiring
+
+# Optional PersistentVolumeClaim mount (e.g. document-service /app/storage)
+persistence:
+  enabled: false
+  existingClaim: ""
+  mountPath: /app/storage
+
+probes:
+  path: /actuator/health
+  liveness:
+    initialDelaySeconds: 90
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+  readiness:
+    initialDelaySeconds: 45
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+
+resources:
+  requests:
+    cpu: "200m"
+    memory: "384Mi"
+  limits:
+    cpu: "1000m"
+    memory: "768Mi"
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+

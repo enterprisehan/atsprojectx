@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: projectx
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: projectx
+data:
+  # PostgreSQL configuration overrides passed via command-line args in the Deployment.
+  # max_connections is set to 200 to support 8 Java services x 10 pooled connections
+  # plus additional connections from other services.
+  max_connections: "1000"
+
+  # NOTE: In docker-compose, initdb SQL scripts are mounted from
+  # ./local-dev/docker/postgres/initdb into /docker-entrypoint-initdb.d.
+  # For Kubernetes, place those SQL scripts in a separate ConfigMap or use an
+  # init container / Job to run them after the database is ready.
+  # Example initdb ConfigMap is provided in 03b-configmap-initdb.yaml (optional).
+

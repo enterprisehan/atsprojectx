@@ -1,0 +1,11 @@
+{
+  "eventId": "6c4f1c2e-8f0b-4a53-9d11-0f6a1b7d2e01",
+  "eventType": "InterviewPanelCompleted",
+  "eventVersion": 1,
+  "interviewId": "1f3a7e55-2b9c-4c7e-8d4f-6a2b9c0d1e02",
+  "applicationId": "9b2d4c66-3e1a-4f8b-a7c5-7d3e0f1a2b03",
+  "candidateId": 501,
+  "jobId": "d9e8141a-2a93-4e3e-8a14-2a6c93055260",
+  "action": "l1.feedback",
+  "occurredAt": "2026-11-02T10:00:00+05:30"
+}

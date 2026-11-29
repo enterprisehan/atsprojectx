@@ -1,0 +1,133 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: legacy-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: legacy-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: legacy-api
+    spec:
+      # Like every other workload: no Kubernetes API token, no *_SERVICE_HOST /
+      # *_PORT variables (a Service named "postgres" would inject POSTGRES_PORT).
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: legacy-api
+          image: talent-hiring/legacy-api:local
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: APP_ENV
+              value: development
+            - name: DEBUG
+              value: "false"
+            - name: CORS_ORIGINS
+              value: http://localhost:8080
+            - name: FRONTEND_BASE_URL
+              value: http://localhost:8080
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            # X-Forwarded-For only from the pod network (the gateway's address
+            # is not fixed here), as auth-service; the gateway replaces the header.
+            - name: TRUSTED_PROXIES
+              value: 10.244.0.0/16
+            # As in compose.yaml: no mail leaves the pod, and the hire handoff
+            # and AI integrations stay unconfigured (they fail closed).
+            - name: MAIL_SUPPRESS_SEND
+              value: "true"
+            - name: MAIL_TEST_MODE
+              value: "true"
+            - name: HRMS_BASE_URL
+              value: ""
+            - name: FREELANCER_BASE_URL
+              value: ""
+            - name: HANDOFF_SERVICE_TOKEN
+              value: ""
+            - name: GEMINI_API_KEY
+              value: ""
+          command:
+            - bash
+            - -c
+          args:
+            - |
+              set -euo pipefail
+              export SECRET_KEY="$(cat /run/secrets/legacy-api/secret_key)"
+              export DATABASE_URL="postgresql+asyncpg://legacy_user:$(cat /run/secrets/legacy-api/db_password)@postgres:5432/legacy_db"
+              exec bash ./docker-entrypoint.sh
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: legacy-api-secrets
+              mountPath: /run/secrets/legacy-api
+              readOnly: true
+            - name: uploads
+              mountPath: /data/uploads
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # Only its own Secret, with the two files Compose gives it (dev-secrets
+        # "legacy-api": secret_key, db_password); never postgres-secrets, which
+        # also holds the superuser and every other database password.
+        # 0440: root:1000 (fsGroup), readable by the app user only.
+        - name: legacy-api-secrets
+          secret:
+            secretName: legacy-api-secrets
+            defaultMode: 288
+            items:
+              - key: secret_key
+                path: secret_key
+              - key: db_password
+                path: db_password
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: legacy-api-uploads
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

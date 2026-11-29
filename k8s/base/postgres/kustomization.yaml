@@ -1,0 +1,32 @@
+# PostgreSQL: one instance holding the nine service databases, as in Compose.
+#
+#   statefulset.yaml   the server (postgres:16.15-alpine, user 70, restricted)
+#   service.yaml       "postgres" for clients, "postgres-headless" for the StatefulSet
+#   pvc.yaml           its own, new data volume (never a Compose volume)
+#   initdb/            the database initialisation script, see below
+#
+# Sizes (CPU, memory, storage) and the storage class are set per environment, in
+# the overlay; the base render therefore has a claim without a size and cannot be
+# applied on its own (enforced by k8s/tests/Test-SecretMatrix.ps1).
+#
+# The password Secret "postgres-secrets" is not defined here: it is created in
+# the cluster by k8s/scripts/New-LocalSecrets.ps1, never committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - statefulset.yaml
+  - service.yaml
+  - pvc.yaml
+
+# The script that creates the nine databases and their roles on the first start
+# of an empty data volume. initdb/10-create-service-databases.sh is a
+# byte-identical copy of local-dev/docker/postgres/initdb/ (kustomize reads files
+# only from inside this directory); change both together (the test fails on any
+# difference). The generated name
+# carries a content hash, so a changed script rolls the pod (it still runs only
+# on an empty volume).
+configMapGenerator:
+  - name: postgres-initdb
+    files:
+      - initdb/10-create-service-databases.sh

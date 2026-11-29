@@ -1,0 +1,51 @@
+# clamav sizes for a developer machine (Docker Desktop Kubernetes).
+# clamd: request 1.5 Gi / limit 3 Gi (approved budget). ~1 GiB with the full
+#   signature set loaded (measured 978 MiB); up to twice that while a new set
+#   loads next to the old one (ConcurrentDatabaseReload). Aligned with Compose
+#   CLAMAV_MEMORY_RESERVATION / CLAMAV_MEMORY_LIMIT.
+# signatures (init) and freshclam (sidecar): ~10 MiB idle; a signature update
+#   test-loads the new set (daily measured < 512 MiB), and a future main.cvd
+#   update loads more, so the limit is 1 Gi with a small request.
+# Signature volume: 1Gi (~300 MB of signatures plus update scratch space).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: signatures
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+      containers:
+        - name: clamd
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1536Mi
+            limits:
+              cpu: "1"
+              memory: 3Gi
+        - name: freshclam
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: clamav-signatures-pvc
+spec:
+  resources:
+    requests:
+      storage: 1Gi

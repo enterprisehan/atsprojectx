@@ -1,0 +1,20 @@
+image:
+  repository: 192.168.1.7:5000/document-service
+
+service:
+  port: 8085
+
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  DOCUMENT_DB_URL: "jdbc:postgresql://postgres:5432/document_db?options=-c%20TimeZone=Asia%2FKolkata"
+  AUTH_JWT_PUBLIC_KEY: "/run/secrets/talent-hiring/auth_jwt_public_key.pem"
+  APPLICATION_SERVICE_TOKEN_PUBLIC_KEY: "/run/secrets/talent-hiring/application_service_token_public_key.pem"
+  DOCUMENT_STORAGE_ROOT: "/app/storage"
+  CLAMAV_HOST: "clamav"
+  AUDIT_SERVICE_URL: "http://audit-service:8092"
+  EUREKA_CLIENT_ENABLED: "true"
+  EUREKA_DEFAULT_ZONE: "http://discovery-server:8761/eureka/"
+  EUREKA_INSTANCE_HOSTNAME: "document-service"
+  EUREKA_REGISTRY_USERNAME: "registry-client"
+

@@ -1,0 +1,61 @@
+# "clamav": ingress only from document-service, on clamd's only port (3310).
+# Egress only what signature updates need: DNS (kube-dns) and HTTPS (TCP 443) to
+# public addresses — database.clamav.net is a CDN, so it cannot be pinned by IP.
+# Private, link-local and carrier-grade ranges are excluded, so the pod cannot
+# reach other workloads, the node, or a cloud metadata endpoint.
+#
+# clamd and the freshclam sidecar share one network namespace, so this egress
+# applies to the pod as a whole; clamd itself never opens outbound connections.
+# In Compose the two are split onto separate networks (scanner / scanner-egress).
+#
+# Pods in other namespaces are never admitted. Exec probes are unaffected;
+# kubectl port-forward does not pass through NetworkPolicy. Enforced on the local
+# kindnet cluster (see auth-service's policy).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: clamav
+  labels:
+    app.kubernetes.io/name: clamav
+    app.kubernetes.io/component: scanner
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: clamav
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: document-service
+      ports:
+        - protocol: TCP
+          port: 3310
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+      ports:
+        - protocol: TCP
+          port: 443

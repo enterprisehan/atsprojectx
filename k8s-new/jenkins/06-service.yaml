@@ -1,0 +1,56 @@
+# ── Jenkins Controller Services ────────────────────────────────────────────────
+# Two services:
+#   jenkins        – ClusterIP for in-cluster access (agent pods, gateway routing)
+#   jenkins-ui     – NodePort for browser access during development
+---
+# ClusterIP: used by agent pods (jenkinsUrl / jenkinsTunnel in JCasC) and
+# by any in-cluster reverse proxy / ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: jenkins
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/part-of: jenkins
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: jenkins
+    app.kubernetes.io/component: controller
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+    - name: agent
+      port: 50000
+      targetPort: agent
+      protocol: TCP
+---
+# NodePort: developer browser access.  http://<node-ip>:30880
+# Remove or replace with an Ingress in production.
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins-ui
+  namespace: jenkins
+  labels:
+    app.kubernetes.io/name: jenkins
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/part-of: jenkins
+  annotations:
+    note: "Development-only. Replace with Ingress in production."
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: jenkins
+    app.kubernetes.io/component: controller
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      nodePort: 30880
+      protocol: TCP
+

@@ -1,0 +1,22 @@
+# PostgreSQL data: a new, dynamically provisioned volume of its own. It is never
+# the Compose volume and never points at Docker or host storage; it starts empty
+# and is initialised by initdb/ with the cluster's own passwords.
+#
+# Deliberately incomplete in base: the storage request (required by the API
+# server) and any storage class come from the overlay, so "kubectl kustomize
+# k8s/base" cannot be applied on its own; only an overlay is applied.
+# Test-SecretMatrix.ps1 enforces both halves: no size in base, a valid size in
+# every overlay. Without a storage class the cluster default is used (Docker
+# Desktop: "standard", rancher.io/local-path, reclaim policy Delete). With a
+# "Delete" reclaim policy, deleting this claim deletes the database.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-k8s-data
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem

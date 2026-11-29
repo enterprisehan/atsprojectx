@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: projectx
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: projectx
+spec:
+  # ClusterIP: internal-only access (all Java services connect via postgres:5432).
+  # This matches the docker-compose behaviour where postgres is on the internal
+  # "data" network only, with no external exposure.
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+      protocol: TCP
+

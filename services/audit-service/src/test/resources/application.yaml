@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: jdbc:tc:postgresql:17-alpine:///audit_test_db?TC_DAEMON=true
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+    username: test
+    password: test
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+audit:
+  internal-secret: test-audit-secret-key-12345
+  jwt:
+    public-key-path: keys/public_key.pem

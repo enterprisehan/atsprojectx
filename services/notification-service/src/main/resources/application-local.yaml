@@ -1,0 +1,16 @@
+# Local development profile for Mailpit SMTP capture
+notification:
+  provider: smtp
+  smtp:
+    host: localhost
+    port: 1025
+    auth: false
+    starttls: false
+    from: notifications@talent-hiring.test
+  dispatch:
+    scheduler:
+      enabled: true
+  secure-links:
+    candidate-activation:
+      allowed-hosts: localhost,127.0.0.1
+      allow-local-http: true

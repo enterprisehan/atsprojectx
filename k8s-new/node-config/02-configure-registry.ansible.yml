@@ -1,0 +1,76 @@
+#!/usr/bin/env ansible-playbook
+# ── Ansible Playbook: Configure insecure registry on all nodes ───────────────
+#
+# Use this for:
+#   • Bare-metal / VM clusters where you provision nodes with Ansible
+#   • Adding new nodes to an existing cluster (run against the new node only)
+#   • Disaster recovery if the DaemonSet approach is unavailable
+#
+# USAGE
+#   # All nodes:
+#   ansible-playbook -i inventory.ini k8s-new/node-config/02-configure-registry.ansible.yml
+#
+#   # New node only:
+#   ansible-playbook -i inventory.ini k8s-new/node-config/02-configure-registry.ansible.yml \
+#     --limit new-node-hostname
+#
+# INVENTORY EXAMPLE (inventory.ini)
+#   [k8s_nodes]
+#   node1 ansible_host=192.168.1.11 ansible_user=ubuntu
+#   node2 ansible_host=192.168.1.12 ansible_user=ubuntu
+#   node3 ansible_host=192.168.1.13 ansible_user=ubuntu
+#
+---
+- name: Configure containerd insecure registry on all Kubernetes nodes
+  hosts: k8s_nodes
+  become: true
+  vars:
+    registry_host: "192.168.1.7"
+    registry_port: "5000"
+    registry: "{{ registry_host }}:{{ registry_port }}"
+    containerd_certs_dir: "/etc/containerd/certs.d/{{ registry }}"
+
+  tasks:
+
+    - name: Ensure containerd certs.d directory exists for the registry
+      ansible.builtin.file:
+        path: "{{ containerd_certs_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Write hosts.toml (containerd >= 1.5 mirror config)
+      ansible.builtin.copy:
+        dest: "{{ containerd_certs_dir }}/hosts.toml"
+        mode: "0644"
+        content: |
+          # Managed by Ansible – do not edit by hand.
+          server = "http://{{ registry }}"
+
+          [host."http://{{ registry }}"]
+            capabilities = ["pull", "resolve", "push"]
+            skip_verify   = true
+      notify: Restart containerd
+
+    - name: Check if legacy config.toml exists (containerd < 1.5)
+      ansible.builtin.stat:
+        path: /etc/containerd/config.toml
+      register: containerd_config_stat
+
+    - name: Patch legacy config.toml if present and not already patched
+      ansible.builtin.blockinfile:
+        path: /etc/containerd/config.toml
+        marker: "# {mark} ANSIBLE MANAGED BLOCK – insecure-registry {{ registry }}"
+        block: |
+          [plugins."io.containerd.grpc.v1.cri".registry.mirrors."{{ registry }}"]
+            endpoint = ["http://{{ registry }}"]
+      when: containerd_config_stat.stat.exists
+      notify: Restart containerd
+
+  handlers:
+    - name: Restart containerd
+      ansible.builtin.systemd:
+        name: containerd
+        state: restarted
+        enabled: true
+        daemon_reload: true
+

@@ -1,0 +1,29 @@
+[Unit]
+Description=Minikube Cluster (KVM)
+After=network-online.target libvirtd.service
+Wants=network-online.target libvirtd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=handigital
+Group=handigital
+WorkingDirectory=/container
+Environment="HOME=/home/handigital"
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+# Increase timeout to allow the KVM VM and Kubernetes enough time to spin up
+TimeoutStartSec=600
+TimeoutStopSec=180
+# Start with KVM driver, API server LAN IP, and native mount mapping
+# --insecure-registry: allows pulling from the local Docker registry at 192.168.1.7:5000
+# This flag is saved into the Minikube profile and applied to every node including new ones.
+ExecStart=/usr/local/bin/minikube start \
+  --driver=kvm2 \
+  --apiserver-ips=192.168.1.7 \
+  --insecure-registry="192.168.1.7:5000" \
+  --cpus=2 \
+  --memory=12g
+ExecStop=/usr/local/bin/minikube stop
+
+[Install]
+WantedBy=multi-user.target

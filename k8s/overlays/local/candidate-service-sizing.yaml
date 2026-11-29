@@ -1,0 +1,18 @@
+# candidate-service sizes for a developer machine (Docker Desktop Kubernetes).
+# Limit is aligned with Compose JAVA_SERVICE_MEMORY_LIMIT (768m).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: candidate-service
+spec:
+  template:
+    spec:
+      containers:
+        - name: candidate-service
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              cpu: "1"
+              memory: 768Mi

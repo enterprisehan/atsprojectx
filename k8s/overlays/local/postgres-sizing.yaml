@@ -1,0 +1,29 @@
+# PostgreSQL sizes for a developer machine (Docker Desktop Kubernetes). The
+# memory limit is above Compose's per-service 768m: shared buffers plus up to
+# 200 connections. The CPU limit keeps one busy database from starving the
+# services on a laptop.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  template:
+    spec:
+      containers:
+        - name: postgres
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-k8s-data
+spec:
+  resources:
+    requests:
+      storage: 5Gi

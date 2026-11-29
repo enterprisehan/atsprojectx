@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: discovery-server
+
+# Bound to loopback by default so the registry and its dashboard are not
+# reachable from other hosts. Set DISCOVERY_SERVER_ADDRESS (e.g. 0.0.0.0) only
+# on a private network, never on a published port.
+server:
+  port: ${SERVER_PORT:8761}
+  address: ${DISCOVERY_SERVER_ADDRESS:127.0.0.1}
+
+# Standalone registry: it neither registers with nor fetches from a peer, and
+# defaultZone names this server itself, so it has no replication peers (with the
+# Eureka default, http://localhost:8761/eureka/, it would replicate to itself).
+eureka:
+  instance:
+    hostname: ${DISCOVERY_SERVER_HOSTNAME:localhost}
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
+
+# Registry accounts (SecurityConfig). No defaults: startup fails unless the client
+# and dashboard accounts are set, from the environment or from files (configtree),
+# never from this repo. The registry-reader account (read-only, for the API
+# Gateway) is optional: with both values empty it does not exist; with only one
+# set, startup fails. In Docker its password would be the file
+# config/discovery-server.security.registry-reader.password.
+discovery-server:
+  security:
+    client:
+      username: ${DISCOVERY_SERVER_CLIENT_USERNAME:}
+      password: ${DISCOVERY_SERVER_CLIENT_PASSWORD:}
+    dashboard:
+      username: ${DISCOVERY_SERVER_DASHBOARD_USERNAME:}
+      password: ${DISCOVERY_SERVER_DASHBOARD_PASSWORD:}
+    registry-reader:
+      username: ${DISCOVERY_SERVER_REGISTRY_READER_USERNAME:}
+      password: ${DISCOVERY_SERVER_REGISTRY_READER_PASSWORD:}
+
+# Health only, with no component details, and public. Nothing else under
+# /actuator exists.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,65 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: mini-sc
+provisioner: kubernetes.io/no-provisioner
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: registry-pv
+spec:
+  capacity:
+    storage: 150Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: mini-sc
+  hostPath:
+    path: /data/registry
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: registry-pvc
+  namespace: kube-system
+spec:
+  storageClassName: mini-sc
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 150Gi
+---
+kubectl -n kube-system patch deployment registry --patch '
+spec:
+  template:
+    spec:
+      volumes:
+      - name: registry-data
+        persistentVolumeClaim:
+          claimName: registry-pvc
+      containers:
+      - name: registry
+        volumeMounts:
+        - name: registry-data
+          mountPath: /var/lib/registry
+'
+---
+kubectl label deployment registry -n kube-system addonmanager.kubernetes.io/mode=EnsureExists --overwrite
+
+
+kubectl -n kube-system patch deployment registry --patch '
+spec:
+  template:
+    spec:
+      containers:
+      - name: registry
+        volumeMounts:
+        - name: registry-data
+          mountPath: /var/lib/registry
+          mountPropagation: HostToContainer
+'
+

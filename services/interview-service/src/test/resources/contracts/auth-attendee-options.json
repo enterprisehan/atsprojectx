@@ -1,0 +1,9 @@
+{
+  "options": [
+    {"id": 7, "name": "Ada Panel", "username": "ada.panel", "email": "Ada.Panel@Example.com", "active": true, "department": "Engineering"},
+    {"id": 8, "name": "Gone Panel", "username": "gone.panel", "email": "gone.panel@example.com", "active": false, "department": null},
+    {"id": 9, "name": "Twin One", "username": "twin.one", "email": "twin@example.com", "active": true, "department": null},
+    {"id": 10, "name": "Twin Two", "username": "twin.two", "email": "TWIN@example.com", "active": true, "department": null}
+  ],
+  "matchedDepartment": true
+}

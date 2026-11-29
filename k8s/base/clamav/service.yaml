@@ -1,0 +1,20 @@
+# "clamav": ClusterIP service for clamd (INSTREAM on TCP 3310). Same name as the
+# Compose service; document-service reaches it as
+# clamav.talent-hiring.svc.cluster.local. Internal only: no NodePort,
+# LoadBalancer or Ingress, and networkpolicy.yaml admits only document-service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  labels:
+    app.kubernetes.io/name: clamav
+    app.kubernetes.io/component: scanner
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: clamav
+  ports:
+    - name: clamd
+      port: 3310
+      targetPort: 3310
+      protocol: TCP

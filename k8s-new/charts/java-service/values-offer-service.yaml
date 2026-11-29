@@ -1,0 +1,23 @@
+image:
+  repository: 192.168.1.7:5000/offer-service
+
+service:
+  port: 8087
+
+env:
+  JDK_JAVA_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Kolkata"
+  SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/talent-hiring/config/"
+  OFFER_DB_URL: "jdbc:postgresql://postgres:5432/offer_db?options=-c%20TimeZone=Asia%2FKolkata"
+  AUTH_JWT_PUBLIC_KEY: "/run/secrets/talent-hiring/auth_jwt_public_key.pem"
+  OFFER_SERVICE_JWT_PRIVATE_KEY: "/run/secrets/talent-hiring/offer_service_private_key.pem"
+  FRONTEND_BASE_URL: "http://atsapp.hd.lan"
+  APPLICATION_SERVICE_URL: "http://application-service:8084"
+  CANDIDATE_SERVICE_URL: "http://candidate-service:8083"
+  JOB_SERVICE_URL: "http://job-service:8082"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:8089"
+  AUDIT_SERVICE_URL: "http://audit-service:8092"
+  EUREKA_CLIENT_ENABLED: "true"
+  EUREKA_DEFAULT_ZONE: "http://discovery-server:8761/eureka/"
+  EUREKA_INSTANCE_HOSTNAME: "offer-service"
+  EUREKA_REGISTRY_USERNAME: "registry-client"
+

@@ -1,0 +1,12 @@
+{
+  "tenantId": null,
+  "key": "OFFER_REVIEW_LINK",
+  "version": 1,
+  "locale": "en",
+  "active": true,
+  "defaultVersion": true,
+  "variables": ["candidateName", "jobTitle", "offerExpiresAt", "reviewLink"],
+  "subject": "Your offer is ready to review",
+  "textBody": "Hello {{candidateName}},\n\nAn offer for the {{jobTitle}} position is ready for you to review.\n\nYou can review the offer here:\n{{reviewLink}}\n\nThis offer is open until {{offerExpiresAt}}.\n\nIf you were not expecting this message, please contact the hiring team handling your application.\n\nKind regards,\nThe Hiring Team",
+  "htmlBody": "<p>Hello {{candidateName}},</p>\n<p>An offer for the <strong>{{jobTitle}}</strong> position is ready for you to review.</p>\n<p>You can review the offer here:<br>{{reviewLink}}</p>\n<p>This offer is open until {{offerExpiresAt}}.</p>\n<p>If you were not expecting this message, please contact the hiring team handling your application.</p>\n<p>Kind regards,<br>The Hiring Team</p>"
+}

@@ -1,0 +1,14 @@
+.git
+.mvn/wrapper/maven-wrapper.jar
+target/classes
+target/test-classes
+target/generated-sources
+target/generated-test-sources
+target/maven-status
+target/maven-archiver
+target/surefire-reports
+target/*.jar.original
+*.log
+.env
+.env.*
+

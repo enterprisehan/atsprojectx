@@ -1,0 +1,21 @@
+# document-service storage: a dedicated, dynamically provisioned volume for
+# document file storage (/app/storage). It is never the Compose volume, hostPath,
+# or the PostgreSQL PVC.
+#
+# Deliberately incomplete in base: the storage request (required by the API
+# server) and any storage class come from the overlay, so "kubectl kustomize
+# k8s/base" cannot be applied on its own; only an overlay is applied.
+# Test-SecretMatrix.ps1 enforces both halves: no size in base, a valid size in
+# every overlay. Without a storage class the cluster default is used (Docker
+# Desktop: "standard", rancher.io/local-path, reclaim policy Delete).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: document-storage-pvc
+  labels:
+    app.kubernetes.io/name: document-service
+    app.kubernetes.io/component: service
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem

@@ -1,0 +1,115 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jenkins-ingress
+  namespace: jenkins
+spec:
+  ingressClassName: nginx   # <--- Matches the name of your IngressClass
+  rules:
+  - host: jenkins.hd.lan
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: jenkins-ui
+            port:
+              number: 8080
+
+
+------------------------------------------------
+
+sudo cat /etc/haproxy/haproxy.cfg
+global
+        log /dev/log    local0
+        log /dev/log    local1 notice
+        chroot /var/lib/haproxy
+        stats socket /run/haproxy/admin.sock mode 660 level admin
+        stats timeout 30s
+        user haproxy
+        group haproxy
+        daemon
+
+        # Default SSL material locations
+        ca-base /etc/ssl/certs
+        crt-base /etc/ssl/private
+
+        # See: https://ssl-config.mozilla.org/#server=haproxy&server-version=2.0.3&config=intermediate
+        ssl-default-bind-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
+        ssl-default-bind-ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
+        ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+
+defaults
+        log     global
+        mode    http
+        option  httplog
+        option  dontlognull
+        timeout connect 5000
+        timeout client  50000
+        timeout server  50000
+        errorfile 400 /etc/haproxy/errors/400.http
+        errorfile 403 /etc/haproxy/errors/403.http
+        errorfile 408 /etc/haproxy/errors/408.http
+        errorfile 500 /etc/haproxy/errors/500.http
+        errorfile 502 /etc/haproxy/errors/502.http
+        errorfile 503 /etc/haproxy/errors/503.http
+        errorfile 504 /etc/haproxy/errors/504.http
+# --------------------------------------------------
+# 1. Jenkins Web UI Load Balancer (Port 8080)
+# --------------------------------------------------
+frontend jenkins_front
+    bind *:8080
+    mode http
+    # Increase timeouts for long-running build console logs
+    timeout client 1h
+    default_backend jenkins_cluster_back
+backend jenkins_cluster_back
+    mode http
+    balance roundrobin
+    timeout server 1h
+    timeout connect 5s
+    # Health check all 4 Minikube nodes:
+    server node1 192.168.39.162:30880 check
+    server node2 192.168.39.163:30880 check
+    server node3 192.168.39.164:30880 check
+    server node4 192.168.39.165:30880 check
+# --------------------------------------------------
+# 2. Jenkins Agent JNLP Port (Port 50000)
+# --------------------------------------------------
+frontend jenkins_agent_front
+    bind *:50000
+    mode tcp
+    default_backend jenkins_agent_back
+backend jenkins_agent_back
+    mode tcp
+    server node1 192.168.39.162:32050 check
+    server node2 192.168.39.163:32050 check
+    server node3 192.168.39.164:32050 check
+    server node4 192.168.39.165:32050 check
+# --------------------------------------------------
+# 3. (Bonus) Live HAProxy Web Health Dashboard
+# --------------------------------------------------
+listen stats
+    bind *:8404
+    mode http
+    stats enable
+    stats uri /
+    stats refresh 5s
+# ---------------------------------------------
+# Kubernetes Ingress HTTP (Port 80)
+# ---------------------------------------------
+frontend k8s_ingress_front
+    bind *:80
+    mode http
+    timeout client 1h
+    default_backend k8s_ingress_back
+backend k8s_ingress_back
+    mode http
+    timeout server 1h
+    timeout connect 5s
+    # Minikube Ingress runs on the primary node (192.168.39.162)
+    server minikube-m02 192.168.39.162:80 check
+    server minikube-m03 192.168.39.163:80 check
+    server minikube-m04 192.168.39.164:80 check
+    server minikube-m05 192.168.39.165:80 check
