@@ -3,7 +3,7 @@ replicaCount: 1
 
 # Container image built from frontend/Dockerfile and pushed to the local registry
 image:
-  repository: 192.168.1.7:5000/hdfrontend   # Registry and image name
+  repository: 10.10.9.212:5000/hdfrontend   # Registry and image name
   tag: v1                             # Overridden by Jenkins with BUILD_NUMBER
   pullPolicy: IfNotPresent                # Pull only if not already cached on the node
 

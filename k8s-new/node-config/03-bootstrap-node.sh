@@ -21,7 +21,7 @@
 #
 set -euo pipefail
 
-REGISTRY="192.168.1.7:5000"
+REGISTRY="10.10.9.212:5000"
 CERTS_DIR="/etc/containerd/certs.d/${REGISTRY}"
 
 echo "==> [bootstrap] Configuring containerd mirror for ${REGISTRY}"

@@ -44,8 +44,8 @@ Jenkins Controller (jenkins namespace)
 │  3. docker → DOCKER_BUILDKIT=1 docker build              │
 │              (api-gateway adds --build-context           │
 │               frontend-src=frontend)                     │
-│           → docker push 192.168.1.7:5000/<service>:<tag> │
-│                         192.168.1.7:5000/<service>:latest│
+│           → docker push 10.10.9.212:5000/<service>:<tag> │
+│                         10.10.9.212:5000/<service>:latest│
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -84,7 +84,7 @@ HAProxy (:80) ──► Nginx Ingress Controller ──► frontend (:80)
 
 ## 3. Jenkins Agent Pod Docker Image & Required Binaries
 
-All pipelines (`frontend-deploy` + all 11 Java services) use a **single-container** Kubernetes agent pod (`jnlp`) built from [`k8s-new/jenkins/agent-image/Dockerfile`](./jenkins/agent-image/Dockerfile) and pushed to `192.168.1.7:5000/jenkins/custom-agent:latest`.
+All pipelines (`frontend-deploy` + all 11 Java services) use a **single-container** Kubernetes agent pod (`jnlp`) built from [`k8s-new/jenkins/agent-image/Dockerfile`](./jenkins/agent-image/Dockerfile) and pushed to `10.10.9.212:5000/jenkins/custom-agent:latest`.
 
 ### Installed Binaries Inside `custom-agent`
 
@@ -92,20 +92,20 @@ All pipelines (`frontend-deploy` + all 11 Java services) use a **single-containe
 |---|---|---|
 | `jenkins-agent` + `java` (JDK 21) + `git` | `jenkins/inbound-agent:latest-jdk21` | Connects pod to Jenkins, runs `checkout scm`, compiles Java 21 |
 | `mvn` | Apache Maven `3.9.9` | Runs `./mvnw clean verify` / `package` |
-| `docker` + `dockerd` + `buildx` | Docker CE + Buildx plugin | Runs background `dockerd` (with `192.168.1.7:5000` in `/etc/docker/daemon.json`), `docker build`, `docker push`, and Testcontainers |
+| `docker` + `dockerd` + `buildx` | Docker CE + Buildx plugin | Runs background `dockerd` (with `10.10.9.212:5000` in `/etc/docker/daemon.json`), `docker build`, `docker push`, and Testcontainers |
 | `helm` | Helm `v3.16.4` | Runs `helm lint` and `helm upgrade --install` into `projectx` |
 | `kubectl` | `v1.31.4` | Kubernetes CLI for debugging / rollout checks |
 
-### Build & Push `custom-agent` to Local Registry (`192.168.1.7:5000`)
+### Build & Push `custom-agent` to Local Registry (`10.10.9.212:5000`)
 
 Run once on a machine with internet access:
 
 ```bash
-docker build -t 192.168.1.7:5000/jenkins/custom-agent:latest k8s-new/jenkins/agent-image
-docker push 192.168.1.7:5000/jenkins/custom-agent:latest
+docker build -t 10.10.9.212:5000/jenkins/custom-agent:latest k8s-new/jenkins/agent-image
+docker push 10.10.9.212:5000/jenkins/custom-agent:latest
 ```
 
-> **Note on Service Dockerfiles:** During `docker build`, the service Dockerfiles also pull base images `node:20-alpine` (for `api-gateway`), `eclipse-temurin:21-jdk-noble`, and `eclipse-temurin:21-jre-noble`. If your cluster is air-gapped, mirror those into `192.168.1.7:5000` and pass `--build-arg JDK_IMAGE=... --build-arg JRE_IMAGE=...`.
+> **Note on Service Dockerfiles:** During `docker build`, the service Dockerfiles also pull base images `node:20-alpine` (for `api-gateway`), `eclipse-temurin:21-jdk-noble`, and `eclipse-temurin:21-jre-noble`. If your cluster is air-gapped, mirror those into `10.10.9.212:5000` and pass `--build-arg JDK_IMAGE=... --build-arg JRE_IMAGE=...`.
 
 ### Creating Jobs in Jenkins (`http://jenkins.hd.lan`)
 
@@ -119,5 +119,5 @@ All 11 Java services live in the single `talenthiring-java` monorepo on the `dev
 
 Each pipeline includes:
 - `SKIP_TESTS` (`false` by default) — runs `./mvnw -B -ntp clean verify` inside `services/<service-name>` with `DOCKER_HOST=tcp://localhost:2376` so Testcontainers tests work against the `docker:dind` sidecar.
-- `JRE_IMAGE` (`192.168.1.7:5000/eclipse-temurin:21-jre-alpine` by default) — passed as `--build-arg JRE_IMAGE=...` to `docker build` so the runtime container uses a minimal Alpine JRE.
+- `JRE_IMAGE` (`10.10.9.212:5000/eclipse-temurin:21-jre-alpine` by default) — passed as `--build-arg JRE_IMAGE=...` to `docker build` so the runtime container uses a minimal Alpine JRE.
 

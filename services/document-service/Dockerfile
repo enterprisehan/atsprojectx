@@ -1,4 +1,4 @@
-ARG JRE_IMAGE=192.168.1.7:5000/eclipse-temurin:21-jre-alpine
+ARG JRE_IMAGE=10.10.9.212:5000/eclipse-temurin:21-jre-alpine
 FROM ${JRE_IMAGE}
 WORKDIR /app
 

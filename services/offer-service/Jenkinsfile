@@ -8,7 +8,7 @@ spec:
   serviceAccountName: jenkins
   containers:
     - name: jnlp
-      image: 192.168.1.7:5000/jenkins/custom-agent:latest
+      image: 10.10.9.212:5000/jenkins/custom-agent:latest
       securityContext:
         privileged: true
       resources:
@@ -32,12 +32,12 @@ spec:
     booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip Maven unit/integration tests')
     booleanParam(name: 'DEPLOY', defaultValue: true, description: 'Deploy Helm chart after image push')
     string(name: 'NAMESPACE', defaultValue: 'projectx', description: 'Target Kubernetes namespace')
-    string(name: 'JRE_IMAGE', defaultValue: '192.168.1.7:5000/eclipse-temurin:21-jre-alpine', description: 'Runtime JRE base image')
+    string(name: 'JRE_IMAGE', defaultValue: '10.10.9.212:5000/eclipse-temurin:21-jre-alpine', description: 'Runtime JRE base image')
   }
 
   environment {
     SERVICE_NAME = 'offer-service'
-    REGISTRY     = '192.168.1.7:5000'
+    REGISTRY     = '10.10.9.212:5000'
     IMAGE_TAG    = "${BUILD_NUMBER}"
     CHART_PATH   = 'k8s-new/charts/java-service'
     VALUES_FILE  = "k8s-new/charts/java-service/values-offer-service.yaml"
@@ -74,7 +74,7 @@ spec:
       steps {
         sh '''
           DOCKER_BUILDKIT=1 docker build \
-            --build-arg JRE_IMAGE=${JRE_IMAGE:-192.168.1.7:5000/eclipse-temurin:21-jre-alpine} \
+            --build-arg JRE_IMAGE=${JRE_IMAGE:-10.10.9.212:5000/eclipse-temurin:21-jre-alpine} \
             -t ${REGISTRY}/${SERVICE_NAME}:${IMAGE_TAG} \
             -t ${REGISTRY}/${SERVICE_NAME}:latest \
             services/${SERVICE_NAME}

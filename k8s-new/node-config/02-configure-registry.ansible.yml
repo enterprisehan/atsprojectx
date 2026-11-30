@@ -25,7 +25,7 @@
   hosts: k8s_nodes
   become: true
   vars:
-    registry_host: "192.168.1.7"
+    registry_host: "10.10.9.212"
     registry_port: "5000"
     registry: "{{ registry_host }}:{{ registry_port }}"
     containerd_certs_dir: "/etc/containerd/certs.d/{{ registry }}"

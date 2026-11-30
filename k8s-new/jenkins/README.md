@@ -1,6 +1,6 @@
 # Jenkins – Kubernetes Manifests
 
-Generated for a private registry at **192.168.1.7**, using the `mini-sc` StorageClass
+Generated for a private registry at **10.10.9.212**, using the `mini-sc` StorageClass
 (same as the registry PV in `minikube-sc.yaml`).
 
 ```
@@ -8,9 +8,9 @@ k8s-new/jenkins/
 ├── 00-namespace.yaml          # namespace: jenkins
 ├── 01-pv-pvc.yaml             # PV (100 Gi, hostPath /container) + PVC
 ├── 02-rbac.yaml               # ServiceAccount + Role + RoleBinding (Kubernetes plugin)
-├── 03-registry-secret.yaml    # docker-registry pull secret for 192.168.1.7
+├── 03-registry-secret.yaml    # docker-registry pull secret for 10.10.9.212
 ├── 04-configmap-casc.yaml     # JCasC config: Kubernetes cloud + agent pod template
-├── 05-deployment.yaml         # Jenkins controller: image 192.168.1.7:5000/jenkins:2.580.3
+├── 05-deployment.yaml         # Jenkins controller: image 10.10.9.212:5000/jenkins:2.580.3
 ├── 06-service.yaml            # ClusterIP (agent tunnel) + NodePort :30880 (browser)
 └── 07-agent-podtemplate.yaml  # Reference pod shape + Jenkinsfile usage examples
 ```
@@ -26,7 +26,7 @@ k8s-new/jenkins/
 │                           │                                   │
 │                           ▼                                   │
 │  Pod: jenkins (controller)                                    │
-│    image:  192.168.1.7:5000/jenkins:2.580.3                        │
+│    image:  10.10.9.212:5000/jenkins:2.580.3                        │
 │    mounts: /var/jenkins_home  ◄── PVC                         │
 │            /var/jenkins_home/casc_configs ◄── JCasC ConfigMap │
 │                                                               │
@@ -37,24 +37,24 @@ k8s-new/jenkins/
 │                                                               │
 │  Pod: jenkins-agent-<id>                                      │
 │    containers:                                                │
-│      jnlp   192.168.1.7:5000/jenkins/inbound-agent:latest         │
-│      docker 192.168.1.7:5000/library/docker:dind  (DinD sidecar)  │
+│      jnlp   10.10.9.212:5000/jenkins/inbound-agent:latest         │
+│      docker 10.10.9.212:5000/library/docker:dind  (DinD sidecar)  │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ## Quick start
 
 ```bash
-# NOTE: Registry at 192.168.1.7:5000 is unauthenticated (plain registry:2).
+# NOTE: Registry at 10.10.9.212:5000 is unauthenticated (plain registry:2).
 # No pull secret is needed. Skip step 1 and do NOT apply 03-registry-secret.yaml.
 #
 # REQUIRED BEFORE APPLYING: allow the insecure HTTP registry on each node.
 # For containerd – add to /etc/containerd/config.toml on every node:
-#   [plugins."io.containerd.grpc.v1.cri".registry.mirrors."192.168.1.7:5000"]
-#     endpoint = ["http://192.168.1.7:5000"]
+#   [plugins."io.containerd.grpc.v1.cri".registry.mirrors."10.10.9.212:5000"]
+#     endpoint = ["http://10.10.9.212:5000"]
 # Then: sudo systemctl restart containerd
 #
-# For Minikube: minikube start --insecure-registry="192.168.1.7:5000"
+# For Minikube: minikube start --insecure-registry="10.10.9.212:5000"
 
 # Apply all manifests in order (skip 03-registry-secret.yaml)
 kubectl apply -f k8s-new/jenkins/00-namespace.yaml
@@ -81,8 +81,8 @@ pipeline {
     stage('Build & Push') {
       steps {
         container('docker') {
-          sh 'docker build -t 192.168.1.7:5000/myapp:${BUILD_NUMBER} .'
-          sh 'docker push 192.168.1.7:5000/myapp:${BUILD_NUMBER}'
+          sh 'docker build -t 10.10.9.212:5000/myapp:${BUILD_NUMBER} .'
+          sh 'docker push 10.10.9.212:5000/myapp:${BUILD_NUMBER}'
         }
       }
     }

@@ -2,8 +2,8 @@
 #
 # Mirror the image to your local registry once (if cluster has no internet):
 #   docker pull adminer:latest
-#   docker tag adminer:latest 192.168.1.7:5000/adminer:latest
-#   docker push 192.168.1.7:5000/adminer:latest
+#   docker tag adminer:latest 10.10.9.212:5000/adminer:latest
+#   docker push 10.10.9.212:5000/adminer:latest
 #
 # Apply:
 #   kubectl apply -f k8s-new/postgres/07-adminer-ui.yaml
@@ -42,7 +42,7 @@ spec:
     spec:
       containers:
         - name: adminer
-          image: 192.168.1.7:5000/adminer:latest
+          image: 10.10.9.212:5000/adminer:latest
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

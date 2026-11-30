@@ -15,12 +15,12 @@ Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 TimeoutStartSec=600
 TimeoutStopSec=180
 # Start with KVM driver, API server LAN IP, and native mount mapping
-# --insecure-registry: allows pulling from the local Docker registry at 192.168.1.7:5000
+# --insecure-registry: allows pulling from the local Docker registry at 10.10.9.212:5000
 # This flag is saved into the Minikube profile and applied to every node including new ones.
 ExecStart=/usr/local/bin/minikube start \
   --driver=kvm2 \
-  --apiserver-ips=192.168.1.7 \
-  --insecure-registry="192.168.1.7:5000" \
+  --apiserver-ips=10.10.9.212 \
+  --insecure-registry="10.10.9.212:5000" \
   --cpus=2 \
   --memory=12g
 ExecStop=/usr/local/bin/minikube stop

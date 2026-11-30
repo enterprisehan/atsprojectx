@@ -8,7 +8,7 @@
 # Keep this file in sync with the JCasC template so it can be used as:
 #   - A quick reference for pipeline authors (what labels/containers are available)
 #   - A base for kubectl debug runs:
-#       kubectl run agent-debug --image=192.168.1.7:5000/jenkins/inbound-agent:latest \
+#       kubectl run agent-debug --image=10.10.9.212:5000/jenkins/inbound-agent:latest \
 #         -n jenkins --restart=Never --rm -it -- bash
 #
 # ─── Pod shape ────────────────────────────────────────────────────────────────
@@ -26,8 +26,8 @@
 #       stage('Build') {
 #         steps {
 #           container('docker') {
-#             sh 'docker build -t 192.168.1.7:5000/myapp:${BUILD_NUMBER} .'
-#             sh 'docker push 192.168.1.7:5000/myapp:${BUILD_NUMBER}'
+#             sh 'docker build -t 10.10.9.212:5000/myapp:${BUILD_NUMBER} .'
+#             sh 'docker push 10.10.9.212:5000/myapp:${BUILD_NUMBER}'
 #           }
 #         }
 #       }
@@ -42,7 +42,7 @@
 #     containers: [
 #       containerTemplate(
 #         name: 'maven',
-#         image: '192.168.1.7:5000/library/maven:3.9-eclipse-temurin-21',
+#         image: '10.10.9.212:5000/library/maven:3.9-eclipse-temurin-21',
 #         ttyEnabled: true,
 #         resourceRequestMemory: '1Gi',
 #         resourceLimitMemory:   '2Gi'
@@ -70,12 +70,12 @@ spec:
   serviceAccountName: jenkins
   restartPolicy: Never
 
-  # No imagePullSecrets – registry at 192.168.1.7:5000 has no authentication.
+  # No imagePullSecrets – registry at 10.10.9.212:5000 has no authentication.
 
   containers:
     # ── 1. Jenkins remoting (JNLP / inbound-agent) ──────────────────────────
     - name: jnlp
-      image: 192.168.1.7:5000/jenkins/inbound-agent:latest
+      image: 10.10.9.212:5000/jenkins/inbound-agent:latest
       env:
         - name: DOCKER_HOST
           value: tcp://localhost:2376
@@ -92,7 +92,7 @@ spec:
 
     # ── 2. Docker-in-Docker sidecar ──────────────────────────────────────────
     - name: docker
-      image: 192.168.1.7:5000/library/docker:dind
+      image: 10.10.9.212:5000/library/docker:dind
       securityContext:
         privileged: true
       env:

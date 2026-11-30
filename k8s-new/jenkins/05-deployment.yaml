@@ -28,7 +28,7 @@ spec:
         fsGroup: 1000                  # jenkins group owns the PVC mount
         runAsUser: 1000                # jenkins user inside the container
 
-      # Registry at 192.168.1.7:5000 is unauthenticated (plain registry:2, no REGISTRY_AUTH).
+      # Registry at 10.10.9.212:5000 is unauthenticated (plain registry:2, no REGISTRY_AUTH).
       # No imagePullSecrets needed. Ensure nodes allow this insecure HTTP registry –
       # see k8s-new/jenkins/03-registry-secret.yaml for containerd/Docker config steps.
 
@@ -45,7 +45,7 @@ spec:
 
       containers:
         - name: jenkins
-          image: 192.168.1.7:5000/jenkins:2.580.3
+          image: 10.10.9.212:5000/jenkins:2.580.3
           imagePullPolicy: IfNotPresent
 
           ports:

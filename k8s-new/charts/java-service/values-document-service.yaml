@@ -1,5 +1,5 @@
 image:
-  repository: 192.168.1.7:5000/document-service
+  repository: 10.10.9.212:5000/document-service
 
 service:
   port: 8085

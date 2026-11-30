@@ -1,7 +1,7 @@
 # Node Registry Configuration
 
 Permanent solution for configuring every Kubernetes node (current and future)
-to pull from the insecure HTTP registry at **192.168.1.7:5000**.
+to pull from the insecure HTTP registry at **10.10.9.212:5000**.
 
 ```
 k8s-new/node-config/
@@ -40,7 +40,7 @@ kubectl -n kube-system logs -l app=registry-node-config --tail=30
 
 ```
 initContainer: configure-registry
-  → mkdir -p /etc/containerd/certs.d/192.168.1.7:5000/
+  → mkdir -p /etc/containerd/certs.d/10.10.9.212:5000/
   → write hosts.toml  (containerd >= 1.5)
   → patch config.toml (containerd < 1.5, if present)
 
@@ -116,13 +116,13 @@ provisioner "remote-exec" {
 
 ## What gets written to the node
 
-### `/etc/containerd/certs.d/192.168.1.7:5000/hosts.toml`
+### `/etc/containerd/certs.d/10.10.9.212:5000/hosts.toml`
 *(containerd >= 1.5, Kubernetes >= 1.24 — preferred)*
 
 ```toml
-server = "http://192.168.1.7:5000"
+server = "http://10.10.9.212:5000"
 
-[host."http://192.168.1.7:5000"]
+[host."http://10.10.9.212:5000"]
   capabilities = ["pull", "resolve", "push"]
   skip_verify   = true
 ```
@@ -131,8 +131,8 @@ server = "http://192.168.1.7:5000"
 *(containerd < 1.5 — applied only if config.toml exists)*
 
 ```toml
-[plugins."io.containerd.grpc.v1.cri".registry.mirrors."192.168.1.7:5000"]
-  endpoint = ["http://192.168.1.7:5000"]
+[plugins."io.containerd.grpc.v1.cri".registry.mirrors."10.10.9.212:5000"]
+  endpoint = ["http://10.10.9.212:5000"]
 ```
 
 ---
@@ -141,12 +141,12 @@ server = "http://192.168.1.7:5000"
 
 ```bash
 # Check the written config
-cat /etc/containerd/certs.d/192.168.1.7:5000/hosts.toml
+cat /etc/containerd/certs.d/10.10.9.212:5000/hosts.toml
 
 # Pull a test image directly
-crictl pull 192.168.1.7:5000/library/alpine:latest
+crictl pull 10.10.9.212:5000/library/alpine:latest
 
 # Or with docker (if docker runtime)
-docker pull 192.168.1.7:5000/library/alpine:latest
+docker pull 10.10.9.212:5000/library/alpine:latest
 ```
 

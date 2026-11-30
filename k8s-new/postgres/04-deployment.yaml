@@ -30,7 +30,7 @@ spec:
       # before this pod starts (mirrors compose depends_on: dev-secrets).
       initContainers:
         - name: wait-for-secret
-          image: 192.168.1.7:5000/kubectl:v1
+          image: 10.10.9.212:5000/kubectl:v1
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -52,7 +52,7 @@ spec:
 
       containers:
         - name: postgres
-          image: 192.168.1.7:5000/postgres:16-alpine
+          image: 10.10.9.212:5000/postgres:16-alpine
           imagePullPolicy: IfNotPresent
 
           # Mirrors compose: args (CMD) so docker-entrypoint.sh still runs first,

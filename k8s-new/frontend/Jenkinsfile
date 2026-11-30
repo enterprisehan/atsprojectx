@@ -8,7 +8,7 @@ spec:
   serviceAccountName: jenkins
   containers:
     - name: jnlp
-      image: 192.168.1.7:5000/jenkins/custom-agent:latest
+      image: 10.10.9.212:5000/jenkins/custom-agent:latest
       securityContext:
         privileged: true
       resources:
@@ -35,7 +35,7 @@ spec:
   }
 
   environment {
-    REGISTRY       = '192.168.1.7:5000'
+    REGISTRY       = '10.10.9.212:5000'
     IMAGE_NAME     = 'frontend'
     IMAGE_TAG      = "${BUILD_NUMBER}"
     CHART_PATH     = 'k8s-new/charts/frontend'

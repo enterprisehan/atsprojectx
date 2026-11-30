@@ -22,7 +22,7 @@ spec:
       containers:
         - name: frontend
           # Built from frontend/Dockerfile (nginx:1.27-alpine + Vite dist)
-          image: 192.168.1.7:5000/hdfrontend:v1
+          image: 10.10.9.212:5000/hdfrontend:v1
           imagePullPolicy: IfNotPresent
 
           ports:

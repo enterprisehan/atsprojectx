@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Configure insecure local registry and vfs storage driver for DinD inside K8s
 RUN mkdir -p /etc/docker \
-    && printf '{\n  "insecure-registries": ["192.168.1.7:5000"],\n  "storage-driver": "vfs",\n  "features": {\n    "containerd-snapshotter": false\n  }\n}\n' > /etc/docker/daemon.json
+    && printf '{\n  "insecure-registries": ["10.10.9.212:5000"],\n  "storage-driver": "vfs",\n  "features": {\n    "containerd-snapshotter": false\n  }\n}\n' > /etc/docker/daemon.json
 
 # Install Apache Maven
 RUN curl -fsSL "https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz" \

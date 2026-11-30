@@ -3,7 +3,7 @@
 # Configuration as Code plugin (org.jenkinsci.plugins.casc).
 #
 # This config wires the Kubernetes plugin so Jenkins spins up agent pods in the
-# same namespace (jenkins) and pulls images from your private registry (192.168.1.7).
+# same namespace (jenkins) and pulls images from your private registry (10.10.9.212).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -47,12 +47,12 @@ data:
                   - name: "default-agent"
                     label: "k8s-agent"
                     namespace: "jenkins"
-                    # Registry 192.168.1.7:5000 is unauthenticated – no imagePullSecrets needed.
+                    # Registry 10.10.9.212:5000 is unauthenticated – no imagePullSecrets needed.
                     nodeSelector: ""
 
                     containers:
                       - name: jnlp
-                        image: "192.168.1.7:5000/jenkins/custom-agent:latest"
+                        image: "10.10.9.212:5000/jenkins/custom-agent:latest"
                         alwaysPullImage: false
                         privileged: true
                         workingDir: "/home/jenkins/agent"
@@ -87,7 +87,7 @@ data:
           def branchName = 'development'
 
           pipelineJob('frontend-deploy') {
-            description('Build frontend Nginx image, push to 192.168.1.7:5000, and deploy Helm chart to projectx')
+            description('Build frontend Nginx image, push to 10.10.9.212:5000, and deploy Helm chart to projectx')
             triggers {
               githubPush()
             }
@@ -131,7 +131,7 @@ data:
             def regions = 'services/' + svc + '/.*'
 
             pipelineJob(svc) {
-              description('Build, test, package JRE image, and push 192.168.1.7:5000/' + svc + ' from monorepo (development)')
+              description('Build, test, package JRE image, and push 10.10.9.212:5000/' + svc + ' from monorepo (development)')
               triggers {
                 githubPush()
               }

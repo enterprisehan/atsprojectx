@@ -4,7 +4,7 @@
 replicaCount: 1
 
 image:
-  repository: 192.168.1.7:5000/java-service  # Overridden by values-<service>.yaml and --set image.tag
+  repository: 10.10.9.212:5000/java-service  # Overridden by values-<service>.yaml and --set image.tag
   tag: latest
   pullPolicy: IfNotPresent
 
