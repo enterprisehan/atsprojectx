@@ -35,7 +35,8 @@ spec:
       initContainers:
         # Ensure JENKINS_HOME is owned by uid 1000 (jenkins) on first run.
         - name: fix-permissions
-          image: busybox:latest
+          image: 10.10.9.212:5000/eclipse-temurin:21-jre-alpine
+          imagePullPolicy: IfNotPresent
           command: ["sh", "-c", "chown -R 1000:1000 /var/jenkins_home"]
           volumeMounts:
             - name: jenkins-home
@@ -104,7 +105,7 @@ spec:
 
           resources:
             requests:
-              cpu: "500m"
+              cpu: "200m"
               memory: "1Gi"
             limits:
               cpu: "2000m"

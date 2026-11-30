@@ -140,21 +140,6 @@ spec:
 
               echo "==> Written: ${CERTS_DIR}/hosts.toml"
               cat "${CERTS_DIR}/hosts.toml"
-
-              # ── Also patch config.toml for clusters running containerd < 1.5 ──
-              CONFIG="/host/etc/containerd/config.toml"
-              MARKER="# insecure-registry: 10.10.9.212:5000"
-
-              if [ -f "${CONFIG}" ] && ! grep -q "${MARKER}" "${CONFIG}"; then
-                echo "" >> "${CONFIG}"
-                echo "${MARKER}" >> "${CONFIG}"
-                cat >> "${CONFIG}" << 'EOF2'
-              [plugins."io.containerd.grpc.v1.cri".registry.mirrors."10.10.9.212:5000"]
-                endpoint = ["http://10.10.9.212:5000"]
-              EOF2
-                echo "==> Patched legacy config.toml"
-              fi
-
               echo "==> Configuration complete."
 
           volumeMounts:
