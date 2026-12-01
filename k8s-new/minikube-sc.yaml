@@ -33,33 +33,33 @@ spec:
     requests:
       storage: 150Gi
 ---
-kubectl -n kube-system patch deployment registry --patch '
-spec:
-  template:
-    spec:
-      volumes:
-      - name: registry-data
-        persistentVolumeClaim:
-          claimName: registry-pvc
-      containers:
-      - name: registry
-        volumeMounts:
-        - name: registry-data
-          mountPath: /var/lib/registry
-'
----
-kubectl label deployment registry -n kube-system addonmanager.kubernetes.io/mode=EnsureExists --overwrite
+# kubectl -n kube-system patch deployment registry --patch '
+# spec:
+#   template:
+#     spec:
+#       volumes:
+#       - name: registry-data
+#         persistentVolumeClaim:
+#           claimName: registry-pvc
+#       containers:
+#       - name: registry
+#         volumeMounts:
+#         - name: registry-data
+#           mountPath: /var/lib/registry
+# '
+# ---
+# kubectl label deployment registry -n kube-system addonmanager.kubernetes.io/mode=EnsureExists --overwrite
 
 
-kubectl -n kube-system patch deployment registry --patch '
-spec:
-  template:
-    spec:
-      containers:
-      - name: registry
-        volumeMounts:
-        - name: registry-data
-          mountPath: /var/lib/registry
-          mountPropagation: HostToContainer
-'
+# kubectl -n kube-system patch deployment registry --patch '
+# spec:
+#   template:
+#     spec:
+#       containers:
+#       - name: registry
+#         volumeMounts:
+#         - name: registry-data
+#           mountPath: /var/lib/registry
+#           mountPropagation: HostToContainer
+# '
 

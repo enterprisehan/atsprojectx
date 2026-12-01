@@ -19,142 +19,142 @@ data:
       numExecutors: 0          # Controller runs no jobs; all work goes to agents.
       mode: EXCLUSIVE
 
-      clouds:
-        - kubernetes:
-                name: "kubernetes"
-                # Empty serverUrl = use the in-cluster API server.
-                serverUrl: ""
-                namespace: "jenkins"
-                # Jenkins URL reachable from agent pods inside the cluster.
-                jenkinsUrl: "http://jenkins:8080"
-                jenkinsTunnel: "jenkins:50000"
-                # Reuse agent connections instead of creating a new pod per build.
-                connectTimeout: 10
-                readTimeout: 20
-                containerCapStr: "10"      # max concurrent agent pods
-                retentionTimeout: 5
+      # clouds:
+      #   - kubernetes:
+      #           name: "kubernetes"
+      #           # Empty serverUrl = use the in-cluster API server.
+      #           serverUrl: ""
+      #           namespace: "jenkins"
+      #           # Jenkins URL reachable from agent pods inside the cluster.
+      #           jenkinsUrl: "http://jenkins:8080"
+      #           jenkinsTunnel: "jenkins:50000"
+      #           # Reuse agent connections instead of creating a new pod per build.
+      #           connectTimeout: 10
+      #           readTimeout: 20
+      #           containerCapStr: "10"      # max concurrent agent pods
+      #           retentionTimeout: 5
 
-                podLabels:
-                  - key: "app.kubernetes.io/component"
-                    value: "jenkins-agent"
-                  - key: "app.kubernetes.io/part-of"
-                    value: "jenkins"
+      #           podLabels:
+      #             - key: "app.kubernetes.io/component"
+      #               value: "jenkins-agent"
+      #             - key: "app.kubernetes.io/part-of"
+      #               value: "jenkins"
 
-                # ── Default agent pod template ────────────────────────────────────
-                # Extend or add more templates in a Jenkinsfile with the
-                # podTemplate {} step, or add extra templates below.
-                templates:
-                  - name: "default-agent"
-                    label: "k8s-agent"
-                    namespace: "jenkins"
-                    # Registry 10.10.9.212:5000 is unauthenticated – no imagePullSecrets needed.
-                    nodeSelector: ""
+      #           # ── Default agent pod template ────────────────────────────────────
+      #           # Extend or add more templates in a Jenkinsfile with the
+      #           # podTemplate {} step, or add extra templates below.
+      #           templates:
+      #             - name: "default-agent"
+      #               label: "k8s-agent"
+      #               namespace: "jenkins"
+      #               # Registry 10.10.9.212:5000 is unauthenticated – no imagePullSecrets needed.
+      #               nodeSelector: ""
 
-                    containers:
-                      - name: jnlp
-                        image: "10.10.9.212:5000/jenkins/custom-agent:latest"
-                        alwaysPullImage: false
-                        privileged: true
-                        workingDir: "/home/jenkins/agent"
-                        ttyEnabled: true
-                        resourceRequestCpu: "500m"
-                        resourceRequestMemory: "1Gi"
-                        resourceLimitCpu: "2000m"
-                        resourceLimitMemory: "3Gi"
+      #               containers:
+      #                 - name: jnlp
+      #                   image: "10.10.9.212:5000/jenkins/custom-agent:latest"
+      #                   alwaysPullImage: false
+      #                   privileged: true
+      #                   workingDir: "/home/jenkins/agent"
+      #                   ttyEnabled: true
+      #                   resourceRequestCpu: "500m"
+      #                   resourceRequestMemory: "1Gi"
+      #                   resourceLimitCpu: "2000m"
+      #                   resourceLimitMemory: "3Gi"
 
-                    volumes:
-                      - emptyDirVolume:
-                          memory: false
-                          mountPath: "/tmp"
+      #               volumes:
+      #                 - emptyDirVolume:
+      #                     memory: false
+      #                     mountPath: "/tmp"
 
-                    # Agent pods are deleted as soon as the build finishes.
-                    idleMinutes: 0
-                    slaveConnectTimeout: 100
+      #               # Agent pods are deleted as soon as the build finishes.
+      #               idleMinutes: 0
+      #               slaveConnectTimeout: 100
 
     # ── Global security & URL ─────────────────────────────────────────────────
     unclassified:
       location:
         url: "https://jenkins.hd.lan/"
 
-    security:
-      globalJobDslSecurityConfiguration:
-        useScriptSecurity: false
+    # security:
+    #   globalJobDslSecurityConfiguration:
+    #     useScriptSecurity: false
 
     # ── Auto-provisioned Pipeline Jobs (requires job-dsl plugin) ──────────────
-    jobs:
-      - script: |
-          def repoUrl = 'https://github.com/enterprisehan/atsprojectx.git'
-          def branchName = 'development'
+    # jobs:
+    #   - script: |
+    #       def repoUrl = 'https://github.com/enterprisehan/atsprojectx.git'
+    #       def branchName = 'development'
 
-          pipelineJob('frontend-deploy') {
-            description('Build frontend Nginx image, push to 10.10.9.212:5000, and deploy Helm chart to projectx')
-            triggers {
-              githubPush()
-            }
-            definition {
-              cpsScm {
-                scm {
-                  git {
-                    remote {
-                      url(repoUrl)
-                      credentials('github-pat')
-                    }
-                    branch(branchName)
-                    extensions {
-                      pathRestriction {
-                        includedRegions("frontend/.*\nk8s-new/charts/frontend/.*")
-                        excludedRegions('')
-                      }
-                    }
-                  }
-                }
-                scriptPath('k8s-new/frontend/Jenkinsfile')
-              }
-            }
-          }
+    #       pipelineJob('frontend-deploy') {
+    #         description('Build frontend Nginx image, push to 10.10.9.212:5000, and deploy Helm chart to projectx')
+    #         triggers {
+    #           githubPush()
+    #         }
+    #         definition {
+    #           cpsScm {
+    #             scm {
+    #               git {
+    #                 remote {
+    #                   url(repoUrl)
+    #                   credentials('github-pat')
+    #                 }
+    #                 branch(branchName)
+    #                 extensions {
+    #                   pathRestriction {
+    #                     includedRegions("frontend/.*\nk8s-new/charts/frontend/.*")
+    #                     excludedRegions('')
+    #                   }
+    #                 }
+    #               }
+    #             }
+    #             scriptPath('k8s-new/frontend/Jenkinsfile')
+    #           }
+    #         }
+    #       }
 
-          def javaServices = [
-            'api-gateway',
-            'application-service',
-            'audit-service',
-            'auth-service',
-            'candidate-service',
-            'discovery-server',
-            'document-service',
-            'interview-service',
-            'job-service',
-            'notification-service',
-            'offer-service'
-          ]
+    #       def javaServices = [
+    #         'api-gateway',
+    #         'application-service',
+    #         'audit-service',
+    #         'auth-service',
+    #         'candidate-service',
+    #         'discovery-server',
+    #         'document-service',
+    #         'interview-service',
+    #         'job-service',
+    #         'notification-service',
+    #         'offer-service'
+    #       ]
 
-          javaServices.each { svc ->
-            def regions = 'services/' + svc + '/.*'
+    #       javaServices.each { svc ->
+    #         def regions = 'services/' + svc + '/.*'
 
-            pipelineJob(svc) {
-              description('Build, test, package JRE image, and push 10.10.9.212:5000/' + svc + ' from monorepo (development)')
-              triggers {
-                githubPush()
-              }
-              definition {
-                cpsScm {
-                  scm {
-                    git {
-                      remote {
-                        url(repoUrl)
-                        credentials('github-pat')
-                      }
-                      branch(branchName)
-                      extensions {
-                        pathRestriction {
-                          includedRegions(regions)
-                          excludedRegions('')
-                        }
-                      }
-                    }
-                  }
-                  scriptPath('services/' + svc + '/Jenkinsfile')
-                }
-              }
-            }
-          }
+    #         pipelineJob(svc) {
+    #           description('Build, test, package JRE image, and push 10.10.9.212:5000/' + svc + ' from monorepo (development)')
+    #           triggers {
+    #             githubPush()
+    #           }
+    #           definition {
+    #             cpsScm {
+    #               scm {
+    #                 git {
+    #                   remote {
+    #                     url(repoUrl)
+    #                     credentials('github-pat')
+    #                   }
+    #                   branch(branchName)
+    #                   extensions {
+    #                     pathRestriction {
+    #                       includedRegions(regions)
+    #                       excludedRegions('')
+    #                     }
+    #                   }
+    #                 }
+    #               }
+    #               scriptPath('services/' + svc + '/Jenkinsfile')
+    #             }
+    #           }
+    #         }
+    #       }
 

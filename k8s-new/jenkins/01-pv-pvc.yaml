@@ -1,24 +1,6 @@
-# PersistentVolume backed by the host OS mount point /container.
-# Uses the same StorageClass (mini-sc) as the registry PV in minikube-sc.yaml.
-# reclaimPolicy: Retain ensures Jenkins data survives pod restarts.
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: jenkins-pv
-  labels:
-    app.kubernetes.io/name: jenkins
-    app.kubernetes.io/part-of: jenkins
-spec:
-  capacity:
-    storage: 100Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: mini-sc
-  hostPath:
-    path: /container/jenkins          # OS-level mount point requested by user
-    type: DirectoryOrCreate
----
+# Dynamic PVC backed by nfs-subdir-external-provisioner (StorageClass: nfs-sc).
+# Stores Jenkins home under /container/ on 10.10.9.212 with reclaimPolicy: Retain,
+# allowing the Jenkins pod to schedule on any node in the cluster.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -28,10 +10,9 @@ metadata:
     app.kubernetes.io/name: jenkins
     app.kubernetes.io/part-of: jenkins
 spec:
-  storageClassName: mini-sc
+  storageClassName: nfs-sc
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 100Gi
-
