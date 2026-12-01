@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/name: postgres
     app.kubernetes.io/part-of: projectx
 spec:
-  storageClassName: mini-sc
+  storageClassName: nfs-sc
   accessModes:
     - ReadWriteOnce
   resources:
