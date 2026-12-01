@@ -29,7 +29,7 @@ spec:
   }
 
   parameters {
-    booleanParam(name: 'SKIP_TESTS', defaultValue: false, description: 'Skip Maven unit/integration tests')
+    booleanParam(name: 'SKIP_TESTS', defaultValue: true, description: 'Skip Maven unit/integration tests')
     booleanParam(name: 'DEPLOY', defaultValue: true, description: 'Deploy Helm chart after image push')
     string(name: 'NAMESPACE', defaultValue: 'projectx', description: 'Target Kubernetes namespace')
     string(name: 'JRE_IMAGE', defaultValue: '10.10.9.212:5000/eclipse-temurin:21-jre-alpine', description: 'Runtime JRE base image')

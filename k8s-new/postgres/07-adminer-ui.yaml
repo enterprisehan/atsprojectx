@@ -53,6 +53,8 @@ spec:
               value: "postgres"
             - name: ADMINER_DESIGN
               value: "nette"
+            - name: PHP_CLI_SERVER_WORKERS
+              value: "4"
           resources:
             requests:
               cpu: "50m"
@@ -98,6 +100,10 @@ kind: Ingress
 metadata:
   name: postgres-ui
   namespace: projectx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "180"
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
   labels:
     app.kubernetes.io/name: postgres-ui
     app.kubernetes.io/component: database-ui
